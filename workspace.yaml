@@ -1,5 +1,6 @@
 schema_version: 2
 name: CRM_FBA
+avatar: assets/avatar.svg  # rail icon in the workbench
 created: "2026-09-25"
 plugin_version: 0.21.0
 package_path: crm_dfba
