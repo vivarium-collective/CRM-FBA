@@ -16,19 +16,32 @@
 </head>
 <body>
 <main class="study-page">
+
+
+<div class="study-sticky-head" id="study-head">
 <header class="study-header">
-  <div style="display:flex; align-items:center; gap:14px; justify-content:space-between;">
-  <div style="display:flex; align-items:center; gap:12px; min-width:0; flex-wrap:wrap">
-  <h1 class="study-title" style="margin:0">
-    <span class="study-name" id="study-name" data-slug="two-species-community" data-study-kind="computational" title="two-species-community">Two-species cross-feeding community</span>
+  
+  <div class="study-head-bar">
     
-  </h1>
-    
+    <button type="button" id="study-back-embed" class="btn-mini" title="Back to all studies"
+            aria-label="Back to all studies"
+            style="display:none; margin-right:auto; align-items:center; gap:4px">&larr; Back</button>
     <span id="study-axis-markers" data-slug="two-species-community" style="display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap"></span>
-  </div>
-  <span class="study-header-actions" style="display:inline-flex; gap:6px; flex-shrink:0; align-items:center;">
     
-    
+    <span class="study-dl study-export-wrap" style="position:relative; display:inline-flex; align-self:center">
+      <button type="button" id="study-export-btn" class="btn-mini" aria-haspopup="true" aria-expanded="false" title="Shortcuts — open in the browser or download (report, notebook, figures)">Shortcuts ▾</button>
+      <div id="study-export-menu" role="menu" style="display:none;position:absolute;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,0.14);z-index:70;min-width:190px;padding:4px">
+        <div class="study-export-sec">Report</div>
+        <button type="button" id="study-report-open" role="menuitem" class="btn-mini study-export-item" onclick="window._vivStudyReportOpen(event, 'two-species-community')">Open in browser</button>
+        <button type="button" id="study-report-dl" role="menuitem" class="btn-mini study-export-item" onclick="window._vivStudyReportDownload(event, 'two-species-community')">Download HTML</button>
+        <div class="study-export-sec">Notebook</div>
+        <button type="button" id="study-nb-open" role="menuitem" class="btn-mini study-export-item" onclick="window._vivStudyNotebookOpen(event, 'two-species-community')">Open in browser</button>
+        <button type="button" id="study-dl-notebook" role="menuitem" class="btn-mini study-export-item" onclick="window._vivStudyNotebookFromCard(event, 'two-species-community', 'community-cross-feeding')">Download .ipynb</button>
+        <div class="study-export-sec">Figures</div>
+        <button type="button" id="study-fig-open" role="menuitem" class="btn-mini study-export-item" onclick="window._vivStudyFiguresOpen(event, 'two-species-community')">Open in browser</button>
+        <button type="button" id="study-dl-figures" role="menuitem" class="btn-mini study-export-item" onclick="window._vivStudyFiguresFromCard(event, 'two-species-community')">Download (zip)</button>
+      </div>
+    </span>
     
     <span id="study-nav" class="study-nav" data-investigation="community-cross-feeding" style="display:none">
       <button type="button" id="study-prev" class="btn-mini study-nav-btn" title="Previous study" aria-label="Previous study">←</button>
@@ -38,9 +51,24 @@
       </span>
       <button type="button" id="study-next" class="btn-mini study-nav-btn" title="Next study" aria-label="Next study">→</button>
     </span>
-  </span>
   </div>
+  <h1 class="study-title" style="margin:0">
+    <span class="study-name" id="study-name" data-slug="two-species-community" data-study-kind="computational" title="two-species-community" data-edit-kind="study" data-edit-field="title" data-edit-value="Two-species cross-feeding community" data-edit-label="Title">Two-species cross-feeding community</span>
+  </h1>
+  <p id="study-question-headline" class="study-question-headline q-collapsed" title="When a glucose specialist and an acetate specialist share a single glucose/acetate pool with no spatial separation, does CRM-constrained dynamic FBA reproduce niche differentiation by cross-feeding — i.e. does the glucose specialist&#39;s acetate overflow sustain distinct, temporally offset growth of the acetate specialist — rather than simple competitive exclusion?" data-edit-kind="study" data-edit-field="question" data-edit-value="When a glucose specialist and an acetate specialist share a single glucose/acetate pool with no spatial separation, does CRM-constrained dynamic FBA reproduce niche differentiation by cross-feeding — i.e. does the glucose specialist&#39;s acetate overflow sustain distinct, temporally offset growth of the acetate specialist — rather than simple competitive exclusion?" data-edit-multiline data-edit-label="Question"><button type="button" class="q-toggle" aria-expanded="false" title="Show / hide the research question" onclick="window._toggleStudyQuestion && window._toggleStudyQuestion(event)"><span class="q-glyph">Q</span><span class="q-caret" aria-hidden="true">▸</span></button><span class="study-question-headline-text">When a glucose specialist and an acetate specialist share a single glucose/acetate pool with no spatial separation, does CRM-constrained dynamic FBA reproduce niche differentiation by cross-feeding — i.e. does the glucose specialist&#39;s acetate overflow sustain distinct, temporally offset growth of the acetate specialist — rather than simple competitive exclusion?</span></p>
 </header>
+<script>
+// Collapsible research question: toggle the one-line clamp on the Q headline.
+// stopPropagation so clicking the Q glyph never opens the inline-edit on the <p>.
+window._toggleStudyQuestion = function (ev) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  var p = document.getElementById('study-question-headline');
+  if (!p) return;
+  var collapsed = p.classList.toggle('q-collapsed');
+  var btn = p.querySelector('.q-toggle');
+  if (btn) btn.setAttribute('aria-expanded', String(!collapsed));
+};
+</script>
 
 
 
@@ -48,9 +76,6 @@
 
 
 
-
-
-<p id="study-question-headline" class="study-question-headline"><span class="q-glyph">Q</span> When a glucose specialist and an acetate specialist share a single glucose/acetate pool with no spatial separation, does CRM-constrained dynamic FBA reproduce niche differentiation by cross-feeding — i.e. does the glucose specialist&#39;s acetate overflow sustain distinct, temporally offset growth of the acetate specialist — rather than simple competitive exclusion?</p>
 
 <nav class="study-tabs" aria-label="Study sections">
   
@@ -60,7 +85,7 @@
   </button>
   <button class="study-pillar" data-kind="visualize" onclick="_setStudyTab('visualize')">
     <svg class="pillar-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg>
-    <span class="pillar-label">Visualizations</span>
+    <span class="pillar-label">Figures</span>
   </button>
   <button class="study-pillar" data-kind="compose" onclick="_setStudyTab('compose')">
     <svg class="pillar-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="17" cy="19" r="2"/><line x1="10.1" y1="10.7" x2="6.4" y2="7.2"/><line x1="14" y1="11.2" x2="17.2" y2="8.4"/><line x1="12.9" y1="13.9" x2="16.1" y2="17.3"/></svg>
@@ -72,21 +97,32 @@
   </button>
   <button class="study-pillar" data-kind="audit" onclick="_setStudyTab('audit')">
     <svg class="pillar-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>
-    <span class="pillar-label">Audit</span>
+    <span class="pillar-label">Tests</span>
   </button>
   <button class="study-pillar" data-kind="conclusions" onclick="_setStudyTab('conclusions')">
     <svg class="pillar-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M6 8.2v7.6"/><path d="M6 12h6a4 4 0 0 0 4-4V11"/></svg>
     <span class="pillar-label">Decide</span>
   </button>
-  
-  <span class="study-dl study-export-wrap" style="margin-left:auto; align-self:center; position:relative; display:inline-flex">
-    <button type="button" id="study-export-btn" class="btn-mini" aria-haspopup="true" aria-expanded="false" title="Download this study's figures or a runnable notebook">↓ Export ▾</button>
-    <div id="study-export-menu" role="menu" style="display:none;position:absolute;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,0.14);z-index:70;min-width:200px;padding:4px">
-      <button type="button" id="study-dl-figures" role="menuitem" class="study-jump-item" onclick="window._vivStudyFiguresFromCard(event, 'two-species-community')">Download figures</button>
-      <button type="button" id="study-dl-notebook" role="menuitem" class="study-jump-item" onclick="window._vivStudyNotebookFromCard(event, 'two-species-community', 'community-cross-feeding')">Download notebook</button>
-    </div>
-  </span>
 </nav>
+</div>
+
+
+
+
+<script>
+// Collapse the sticky header to a single-line (cut-off) title when scrolled — the
+// badges + question hide and the tabs stay pinned at top. Classic position:sticky
+// "stuck" detector: top:-1px makes the header clip 1px once pinned, so its
+// IntersectionObserver ratio drops below 1 exactly when it becomes stuck. Works
+// regardless of which ancestor is the scroll container.
+(function () {
+  var head = document.getElementById('study-head');
+  if (!head || !('IntersectionObserver' in window)) return;
+  new IntersectionObserver(function (es) {
+    head.classList.toggle('scrolled', es[0].intersectionRatio < 1);
+  }, { threshold: [1] }).observe(head);
+})();
+</script>
 <style>
 /* Task 4: header restructure — kind tag, promoted question, tightened status row.
    The 6-axis stepper + gate-status colors below are carried over verbatim from
@@ -96,8 +132,43 @@
 .study-kind-tag.study-kind-biological{background:#ecfdf5;color:#065f46}
 .study-kind-tag.study-kind-computational{background:#eff6ff;color:#1e40af}
 .study-kind-tag.study-kind-theoretical{background:#faf5ff;color:#6b21a8}
-.study-question-headline{margin:6px 0 0 0;font-size:1.05em;line-height:1.5;color:#1e293b;font-family:Georgia,"Times New Roman",serif}
-.study-question-headline .q-glyph{display:inline-block;font-size:0.78em;font-weight:700;font-family:ui-monospace,monospace;color:#64748b;background:#f1f5f9;padding:1px 7px;border-radius:4px;margin-right:6px;vertical-align:middle}
+.study-question-headline{margin:2px 0 0 0;font-size:0.85em;line-height:1.35;color:#475569;font-family:Georgia,"Times New Roman",serif;padding-right:40px}
+/* Park the inline-edit ✎ in a reserved right gutter so it never lands over the
+   question text (the pencil is an absolutely-positioned child of the editable). */
+.study-question-headline>.ie-pencil{right:6px;top:1px}
+h1.study-title .study-name.ie-editable{padding-right:36px}
+h1.study-title .study-name>.ie-pencil{right:4px;top:6px}
+.study-question-headline .q-glyph{display:inline-block;font-size:0.78em;font-weight:700;font-family:ui-monospace,monospace;color:#64748b;background:#f1f5f9;padding:1px 7px;border-radius:4px;margin-right:0;vertical-align:middle}
+/* Collapsible research question. Default collapsed (one clamped line) keeps the
+   header compact; the Q button / caret expands it. */
+.q-toggle{border:none;background:transparent;padding:0;margin-right:7px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
+.q-toggle:hover .q-glyph{background:#e2e8f0;color:#334155}
+.q-caret{font-size:0.6em;color:#94a3b8;transition:transform .15s ease}
+.study-question-headline:not(.q-collapsed) .q-caret{transform:rotate(90deg)}
+.study-question-headline.q-collapsed .study-question-headline-text{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;opacity:.72}
+/* Compact + cleaner header: one-line title, right-aligned action bar, pinned tabs. */
+.study-head-bar{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:5px}
+.study-header{padding-bottom:2px}
+/* Title shows IN FULL at rest (wraps), a bit tighter than the old huge block. */
+h1.study-title{font-size:1.35em;line-height:1.26;font-weight:700}
+.study-question-headline{margin:3px 0 0 0;padding-right:40px}
+/* One sticky header+tabs unit that pins to the top of the scroll area. The generic
+   `header{position:sticky}` rule is neutralised on the inner header so ONLY this
+   wrapper pins; top:-1px feeds the "stuck" detector in the script above. */
+.study-sticky-head{position:sticky;top:-1px;z-index:50;background:#fff;box-shadow:0 1px 0 #e2e8f0}
+.study-sticky-head > header.study-header{position:static;z-index:auto;box-shadow:none}
+.study-tabs{background:transparent}
+/* Collapsed (scrolled) state: hide the action bar + question and shrink the title
+   to one cut-off line — the section tabs stay pinned at the top. */
+#study-head.scrolled .study-head-bar,
+#study-head.scrolled #study-question-headline{display:none}
+#study-head.scrolled > header.study-header{padding-top:8px;padding-bottom:2px}
+#study-head.scrolled h1.study-title{font-size:1.02em;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* Study Export menu — styled to match the investigation-level ↓ Export menu
+   exactly: grey uppercase section labels + full-width, left-aligned, stacked
+   text-link items (not inline pills). Mirrors walkthrough.js `_sec` + `_mi`. */
+.study-export-sec{padding:6px 8px 2px;font-size:0.72em;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8}
+.study-export-item{display:block;width:100%;text-align:left;border:none;background:transparent}
 .status-detail-panel{margin:0;padding:2px 0;background:transparent;border:none;border-radius:0;font-size:0.92em}
 .status-detail-row{display:flex;align-items:center;gap:8px;padding:3px 0}
 .status-detail-axis{min-width:140px;color:#475569;font-size:0.9em}
@@ -235,6 +306,9 @@
 /* findings */
 .findings-section{padding:14px 16px;background:#fafbff;border:1px solid #c7d2fe;border-radius:8px}
 .finding-card{padding:12px 14px;margin:10px 0;border:1px solid #e2e8f0;border-left:5px solid #6366f1;border-radius:6px;background:#fff}
+/* Brief highlight when an item is reached via a ?ev= evidence deep-link. */
+.ev-flash{animation:ev-flash-kf 1.9s ease-out;scroll-margin-top:12px}
+@keyframes ev-flash-kf{0%{box-shadow:0 0 0 3px #fbbf24}70%{box-shadow:0 0 0 3px rgba(251,191,36,0.45)}100%{box-shadow:0 0 0 0 rgba(251,191,36,0)}}
 .finding-card.finding-status-confirms{border-left-color:#10b981}
 .finding-card.finding-status-partial{border-left-color:#f59e0b}
 .finding-card.finding-status-contradicts{border-left-color:#dc2626}
@@ -543,7 +617,7 @@
 
     <div class="ctr-block">
       <h2 class="overview-label ctr-h">Claim</h2>
-      <p class="ctr-text">The glucose specialist&#39;s acetate overflow sustains a distinct acetate specialist: 93% of the acetate specialist&#39;s biomass gain occurs after the acetate pool peaks, and glucose is exhausted exactly at the peak (t=8.3) — niche differentiation by cross-feeding, not competitive exclusion.</p>
+      <p class="ctr-text" data-edit-kind="study" data-edit-field="claim" data-edit-value="The glucose specialist&#39;s acetate overflow sustains a distinct acetate specialist: 93% of the acetate specialist&#39;s biomass gain occurs after the acetate pool peaks, and glucose is exhausted exactly at the peak (t=8.3) — niche differentiation by cross-feeding, not competitive exclusion." data-edit-multiline data-edit-label="Claim">The glucose specialist&#39;s acetate overflow sustains a distinct acetate specialist: 93% of the acetate specialist&#39;s biomass gain occurs after the acetate pool peaks, and glucose is exhausted exactly at the peak (t=8.3) — niche differentiation by cross-feeding, not competitive exclusion.</p>
       
       <div class="ctr-context">Two E. coli populations sit in the same flask, drawing on one pool of glucose and acetate. They are not different organisms — both run the same core metabolic network — but they are tuned to different niches. One is a glucose specialist: it takes up glucose fast, but its oxygen supply is capped, so like real E. coli growing quickly it cannot fully burn the sugar and spills the excess carbon out as acetate. The other is an acetate specialist: it is poor at glucose but avid for acetate.
 
@@ -557,15 +631,15 @@ That temporal offset is the whole point. If the two populations were simply comp
     <div class="ctr-block">
       <h2 class="overview-label ctr-h">Background</h2>
       <div class="ctr-meta">
-        <div class="ctr-meta-row"><span class="ctr-meta-k">Question</span> <span class="ctr-meta-item">When a glucose specialist and an acetate specialist share a single glucose/acetate pool with no spatial separation, does CRM-constrained dynamic FBA reproduce niche differentiation by cross-feeding — i.e. does the glucose specialist&#39;s acetate overflow sustain distinct, temporally offset growth of the acetate specialist — rather than simple competitive exclusion?</span></div>
-        <div class="ctr-meta-row"><span class="ctr-meta-k">Hypothesis</span> <span class="ctr-meta-item">The glucose specialist (high glucose Vmax, tight O2 cap that forces acetate overflow) blooms first and draws glucose to zero while secreting acetate into the shared pool; the acetate specialist (high acetate Vmax, low glucose affinity) then does the majority of its growth on that byproduct, producing two temporally offset growth phases — the signature of cross-feeding-driven niche partitioning.</span></div>
+        <div class="ctr-meta-row"><span class="ctr-meta-k">Question</span> <span class="ctr-meta-item" data-edit-kind="study" data-edit-field="question" data-edit-value="When a glucose specialist and an acetate specialist share a single glucose/acetate pool with no spatial separation, does CRM-constrained dynamic FBA reproduce niche differentiation by cross-feeding — i.e. does the glucose specialist&#39;s acetate overflow sustain distinct, temporally offset growth of the acetate specialist — rather than simple competitive exclusion?" data-edit-multiline data-edit-label="Question">When a glucose specialist and an acetate specialist share a single glucose/acetate pool with no spatial separation, does CRM-constrained dynamic FBA reproduce niche differentiation by cross-feeding — i.e. does the glucose specialist&#39;s acetate overflow sustain distinct, temporally offset growth of the acetate specialist — rather than simple competitive exclusion?</span></div>
+        <div class="ctr-meta-row"><span class="ctr-meta-k">Hypothesis</span> <span class="ctr-meta-item" data-edit-kind="study" data-edit-field="hypothesis" data-edit-value="The glucose specialist (high glucose Vmax, tight O2 cap that forces acetate overflow) blooms first and draws glucose to zero while secreting acetate into the shared pool; the acetate specialist (high acetate Vmax, low glucose affinity) then does the majority of its growth on that byproduct, producing two temporally offset growth phases — the signature of cross-feeding-driven niche partitioning." data-edit-multiline data-edit-label="Hypothesis">The glucose specialist (high glucose Vmax, tight O2 cap that forces acetate overflow) blooms first and draws glucose to zero while secreting acetate into the shared pool; the acetate specialist (high acetate Vmax, low glucose affinity) then does the majority of its growth on that byproduct, producing two temporally offset growth phases — the signature of cross-feeding-driven niche partitioning.</span></div>
       </div>
     </div>
     
 
     <div class="ctr-block">
       <h2 class="overview-label ctr-h">Model &amp; approach</h2>
-      <p class="ctr-text">Simulate the two-species crm_fba_community composite on the E. coli core GSM and measure per-species biomass and the shared glucose/acetate pools to determine whether the acetate specialist&#39;s growth is sustained by the glucose specialist&#39;s acetate overflow (niche differentiation) rather than by direct competition for glucose.</p>
+      <p class="ctr-text" data-edit-kind="study" data-edit-field="objective" data-edit-value="Simulate the two-species crm_fba_community composite on the E. coli core GSM and measure per-species biomass and the shared glucose/acetate pools to determine whether the acetate specialist&#39;s growth is sustained by the glucose specialist&#39;s acetate overflow (niche differentiation) rather than by direct competition for glucose." data-edit-multiline data-edit-label="Objective">Simulate the two-species crm_fba_community composite on the E. coli core GSM and measure per-species biomass and the shared glucose/acetate pools to determine whether the acetate specialist&#39;s growth is sustained by the glucose specialist&#39;s acetate overflow (niche differentiation) rather than by direct competition for glucose.</p>
       <div class="ctr-meta">
         <div class="ctr-meta-row"><span class="ctr-meta-k">Model</span> <code>crm_fba_community</code><a class="ov-tablink" href="#" onclick="_setStudyTab('compose');return false;">model →</a></div>
         
@@ -581,7 +655,8 @@ That temporal offset is the whole point. If the two populations were simply comp
 
     <div class="ctr-block">
       <h2 class="overview-label ctr-h">Result</h2>
-      <p class="ctr-text">The glucose specialist blooms ~116x (0.008 -&gt; 0.930 gDW) and drives the shared glucose pool to 0 by t=8.3.</p>
+      
+      <p class="ctr-text" data-edit-kind="study" data-edit-field="result" data-edit-value="" data-edit-multiline data-edit-label="Result">The glucose specialist blooms ~116x (0.008 -&gt; 0.930 gDW) and drives the shared glucose pool to 0 by t=8.3.</p>
       
       
       
@@ -597,11 +672,11 @@ That temporal offset is the whole point. If the two populations were simply comp
       
       
       
-      <div class="finding-card finding-kind-other finding-status-novel">
+      <div class="finding-card finding-kind-other finding-status-novel" id="finding-F-01">
         <details class="finding-details">
           <summary class="finding-row">
             <span class="finding-status-glyph">◆</span>
-            <span class="finding-claim finding-statement">The glucose specialist blooms ~116x (0.008 -&gt; 0.930 gDW) and drives the shared glucose pool to 0 by t=8.3.</span>
+            <span class="finding-claim finding-statement" data-edit-kind="study" data-edit-field="findings[F-01].statement" data-edit-value="The glucose specialist blooms ~116x (0.008 -&gt; 0.930 gDW) and drives the shared glucose pool to 0 by t=8.3." data-edit-multiline data-edit-label="Finding F-01">The glucose specialist blooms ~116x (0.008 -&gt; 0.930 gDW) and drives the shared glucose pool to 0 by t=8.3.</span>
             
             <span class="finding-chip">via <code>glucose-drawn-to-zero</code></span>
             
@@ -626,6 +701,8 @@ That temporal offset is the whole point. If the two populations were simply comp
             
             
             
+            
+            
             <div class="pass_if-band muted small" style="font-size:0.82em;padding:2px 10px">judged against <code>pass_if: op: at_most · high: 0.05 · provenance: kind: theory · note: A closed batch with active uptake exhausts the limiting sugar.</code></div>
             
             
@@ -645,11 +722,11 @@ That temporal offset is the whole point. If the two populations were simply comp
       
       
       
-      <div class="finding-card finding-kind-other finding-status-novel">
+      <div class="finding-card finding-kind-other finding-status-novel" id="finding-F-02">
         <details class="finding-details">
           <summary class="finding-row">
             <span class="finding-status-glyph">◆</span>
-            <span class="finding-claim finding-statement">Oxygen-capped glucose oxidation overflows acetate into the shared pool, which peaks at 17.4 mM at t=8.25 — coincident with glucose exhaustion.</span>
+            <span class="finding-claim finding-statement" data-edit-kind="study" data-edit-field="findings[F-02].statement" data-edit-value="Oxygen-capped glucose oxidation overflows acetate into the shared pool, which peaks at 17.4 mM at t=8.25 — coincident with glucose exhaustion." data-edit-multiline data-edit-label="Finding F-02">Oxygen-capped glucose oxidation overflows acetate into the shared pool, which peaks at 17.4 mM at t=8.25 — coincident with glucose exhaustion.</span>
             
             <span class="finding-chip">via <code>acetate-transient-overflow-peak</code></span>
             
@@ -674,6 +751,8 @@ That temporal offset is the whole point. If the two populations were simply comp
             
             
             
+            
+            
             <div class="pass_if-band muted small" style="font-size:0.82em;padding:2px 10px">judged against <code>pass_if: op: at_least · low: 5.0 · provenance: kind: theory · note: O2-capped glucose oxidation secretes acetate as overflow.</code></div>
             
             
@@ -693,11 +772,11 @@ That temporal offset is the whole point. If the two populations were simply comp
       
       
       
-      <div class="finding-card finding-kind-other finding-status-novel">
+      <div class="finding-card finding-kind-other finding-status-novel" id="finding-F-03">
         <details class="finding-details">
           <summary class="finding-row">
             <span class="finding-status-glyph">◆</span>
-            <span class="finding-claim finding-statement">The acetate specialist grows ~55x, with 93% of its biomass gain occurring after the acetate peak — niche differentiation by cross-feeding, not competitive exclusion.</span>
+            <span class="finding-claim finding-statement" data-edit-kind="study" data-edit-field="findings[F-03].statement" data-edit-value="The acetate specialist grows ~55x, with 93% of its biomass gain occurring after the acetate peak — niche differentiation by cross-feeding, not competitive exclusion." data-edit-multiline data-edit-label="Finding F-03">The acetate specialist grows ~55x, with 93% of its biomass gain occurring after the acetate peak — niche differentiation by cross-feeding, not competitive exclusion.</span>
             
             <span class="finding-chip">via <code>acetate-specialist-grows-post-peak</code></span>
             
@@ -718,6 +797,8 @@ That temporal offset is the whole point. If the two populations were simply comp
               
               
             </div>
+            
+            
             
             
             
@@ -808,12 +889,23 @@ That temporal offset is the whole point. If the two populations were simply comp
 
 
 <section class="study-tab-panel" data-kind="compose" id="panel-compose" hidden>
-  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
-    <h2 class="overview-label" style="margin:0">Model composition</h2>
-    
-    <button type="button" class="btn-mini" onclick="window._vivStudyNotebookFromCard(event, 'two-species-community', 'community-cross-feeding')" title="Download a runnable Jupyter notebook for THIS study — its composite + editable parameters + figures">↓ notebook</button>
+  
+  <div class="model-subtabs" role="tablist" aria-label="Model sections">
+    <button type="button" class="model-subtab active" data-modelsub="composition" role="tab" aria-selected="true" onclick="_setModelSubtab('composition')">Composition</button>
+    <button type="button" class="model-subtab" data-modelsub="loom" role="tab" aria-selected="false" onclick="_setModelSubtab('loom')">Loom</button>
+    <button type="button" class="model-subtab" data-modelsub="variants" role="tab" aria-selected="false" onclick="_setModelSubtab('variants')">Variants</button>
+    <button type="button" class="model-subtab" data-modelsub="interventions" role="tab" aria-selected="false" onclick="_setModelSubtab('interventions')">Interventions</button>
+    <button type="button" class="model-subtab" data-modelsub="readouts" role="tab" aria-selected="false" onclick="_setModelSubtab('readouts')">Readouts</button>
   </div>
 
+  
+  <div class="model-subpanel" data-modelsubpanel="loom" hidden>
+    <div id="model-loom-mount" class="model-loom-mount">
+      <div class="viv-loading"><span class="viv-loading-spin" aria-hidden="true"></span><span>Loading the interactive model diagram…</span></div>
+    </div>
+  </div>
+
+  <div class="model-subpanel active" data-modelsubpanel="composition">
   
   
   <div id="model-composite-cards" class="model-composite-cards" data-study="two-species-community"
@@ -882,17 +974,99 @@ That temporal offset is the whole point. If the two populations were simply comp
 
   
   
-
   
 
   
-  
-  
-  
-
-
 
   
+  
+  
+  
+  </div>
+
+  
+  <div class="model-subpanel" data-modelsubpanel="variants" hidden>
+  <div class="overview-section" id="study-variants-section">
+    <p class="msub-intro">A <strong>variant</strong> is a copy of a baseline model with a few parameters changed, run and compared against the baseline. Everything else stays fixed.</p>
+    
+    <div class="msub-empty">No variants yet. Add one below to perturb the baseline and compare against it.</div>
+    
+    
+    <form class="study-variant-add-form msub-addcard" onsubmit="return _submitStudyVariantAdd(this)">
+      <div class="msub-addcard-title">Add a variant</div>
+      <div class="msub-field-grid">
+        <label class="msub-field">
+          <span class="msub-lbl">Name</span>
+          <input name="name" required pattern="[a-zA-Z0-9_-]+" placeholder="hi-dnaa" class="msub-input mono">
+          <span class="msub-hint">letters, numbers, - and _</span>
+        </label>
+        <label class="msub-field">
+          <span class="msub-lbl">Based on</span>
+          <select name="base_composite" class="msub-input">
+            <option value="crm_fba_community">crm_fba_community</option>
+          </select>
+          <span class="msub-hint">the baseline this variant perturbs</span>
+        </label>
+        <label class="msub-field msub-field-wide">
+          <span class="msub-lbl">Parameter overrides</span>
+          <input name="overrides" placeholder='{"k_synth": 2.0}' class="msub-input mono">
+          <span class="msub-hint">JSON object of parameter → value; leave blank for none</span>
+        </label>
+      </div>
+      <div class="msub-addcard-foot">
+        <button type="submit" class="action-btn primary">+ Add variant</button>
+        <span class="study-variant-add-status msub-status"></span>
+      </div>
+    </form>
+    
+  </div>
+  </div>
+
+  
+  <div class="model-subpanel" data-modelsubpanel="interventions" hidden>
+  <div class="overview-section" id="study-interventions-section">
+    <p class="msub-intro">An <strong>intervention</strong> is a named, described perturbation applied in this study (e.g. a knockout) — the conceptual change you are testing, documented alongside the model.</p>
+    
+    <div class="msub-empty">No interventions yet. Add one below.</div>
+    
+    <form class="study-intervention-add-form msub-addcard" onsubmit="return _submitStudyInterventionAdd(this)">
+      <div class="msub-addcard-title">Add an intervention</div>
+      <div class="msub-field-grid">
+        <label class="msub-field">
+          <span class="msub-lbl">Name</span>
+          <input name="name" required pattern="[a-zA-Z0-9_-]+" placeholder="knockout-dnaA" class="msub-input mono">
+          <span class="msub-hint">letters, numbers, - and _</span>
+        </label>
+        <label class="msub-field msub-field-wide">
+          <span class="msub-lbl">Description</span>
+          <input name="description" placeholder="what the intervention does" class="msub-input">
+          <span class="msub-hint">a short, human-readable summary</span>
+        </label>
+        
+        <label class="msub-field">
+          <span class="msub-lbl">Runs via variant</span>
+          <select name="variant" class="msub-input">
+            <option value="">— none (documented only) —</option>
+            
+          </select>
+          <span class="msub-hint">a variant makes it runnable</span>
+        </label>
+        <label class="msub-field msub-field-wide">
+          <span class="msub-lbl">Parameter overrides</span>
+          <input name="overrides" placeholder='{"dnaA": 0}' class="msub-input mono">
+          <span class="msub-hint">JSON object of parameter → value (optional record of the perturbation)</span>
+        </label>
+      </div>
+      <div class="msub-addcard-foot">
+        <button type="submit" class="action-btn primary">+ Add intervention</button>
+        <span class="study-intervention-add-status msub-status"></span>
+      </div>
+    </form>
+  </div>
+  </div>
+
+  
+  <div class="model-subpanel" data-modelsubpanel="readouts" hidden>
   <div class="overview-section" id="model-readouts-section">
     <h3>Readouts</h3>
 
@@ -912,6 +1086,7 @@ That temporal offset is the whole point. If the two populations were simply comp
     
   </div>
   </div>
+  </div>
 
 </section>
 
@@ -929,10 +1104,16 @@ That temporal offset is the whole point. If the two populations were simply comp
 
 <div id="sim-run-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px 0">
   <button type="button" id="study-run-current-spec" class="action-btn" title="Run this study's CURRENT baseline spec (POST /api/study-run-baseline) as a brand-new run">▶ Run current spec</button>
+  
+  
+  <label for="study-run-steps" style="font-size:0.8em;color:#475569;display:inline-flex;align-items:center;gap:4px" title="How many steps to run. Blank = the study/workspace default.">
+    steps <input type="number" id="study-run-steps" min="1" step="1" placeholder="default" style="width:5.5em;font-size:0.9em;padding:2px 4px">
+  </label>
   <button type="button" id="study-reproduce" class="btn-mini" title="Replay this study's most recent run's RECORDED manifest verbatim (POST /api/study-reproduce) — ignores any study.yaml edits made since">↻ Reproduce</button>
   
-  <button type="button" id="study-run-composite" class="btn-mini" title="Dispatch a specific process-bigraph composite_id to the remote compute backend (pbg-native multi_node/mbp, or the Nextflow campaign path) — advanced, independent of this study's own pinned baseline">⚙ Dispatch composite</button>
 </div>
+
+<div id="study-published-rerun" style="display:none;margin:0 0 16px 0"></div>
 
 <div class="overview-section" id="simulations-section">
   <div id="study-sim-table" style="overflow-x:auto"><div class="viv-loading"><span class="viv-loading-spin" aria-hidden="true"></span><span>Loading simulations…</span></div></div>
@@ -946,6 +1127,12 @@ That temporal offset is the whole point. If the two populations were simply comp
 <div class="overview-section" id="results-section">
   
   <div id="results-summary" data-study="two-species-community" style="margin:0 0 16px"></div>
+
+  
+  <div id="gate-results-section" data-study="two-species-community" style="margin:0 0 22px" hidden>
+    <h4>Gate results <span class="muted" style="font-size:0.8em;font-weight:normal">— each acceptance test's value, graded from run data</span></h4>
+    <div id="gate-results"></div>
+  </div>
 
   <h4>Latest run preview <span class="muted" style="font-size:0.8em;font-weight:normal">— downsampled sparkline + first/last/min/max per store</span></h4>
   <div id="results-preview" data-study="two-species-community">
@@ -996,6 +1183,9 @@ That temporal offset is the whole point. If the two populations were simply comp
 
 
 <section class="study-tab-panel" data-kind="audit" id="panel-audit" hidden>
+
+  
+  <div id="audit-status-strip" data-slug="two-species-community" style="margin:0 0 16px 0"></div>
 
   
   <div id="audit-readiness" data-slug="two-species-community" style="margin:0 0 18px 0">
@@ -1070,11 +1260,7 @@ That temporal offset is the whole point. If the two populations were simply comp
     <div class="tests-header">
       <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
         <button id="run-tests-btn" class="btn-primary">Run tests</button>
-        <div class="tests-summary muted" id="tests-summary">— no test results yet —</div>
-      </div>
-      <div class="tests-config" style="margin-top: 6px;">
-        <span class="badge">auto_discover: <code id="tests-auto-discover">true</code></span>
-        <span class="badge">data_source: <code id="tests-data-source">latest_run</code></span>
+        <div class="tests-summary muted" id="tests-summary">Not run yet</div>
       </div>
     </div>
 
@@ -1105,6 +1291,8 @@ That temporal offset is the whole point. If the two populations were simply comp
         <span class="classification-pill classification-primary">primary</span>
         <strong style="font-size: 0.9em;">glucose-drawn-to-zero</strong>
         
+        
+        <button type="button" class="action-btn study-behavior-test-del" data-name="glucose-drawn-to-zero" title="Delete this behavior test" style="margin-left:auto;font-size:0.72em;line-height:1;padding:2px 6px">✕</button>
       </div>
       <div style="margin-top: 6px; font-size: 0.95em;"></div>
       
@@ -1114,6 +1302,46 @@ That temporal offset is the whole point. If the two populations were simply comp
         
         <pre style="background:#fff; padding:8px; margin:4px 0 0 0; border:1px solid #e2e8f0; border-radius:3px; overflow-x:auto;">measure: {"kind": "final_value", "path": "substrates.glucose", "window": "whole_run"}
 pass_if: {"high": 0.05, "op": "at_most", "provenance": {"kind": "theory", "note": "A closed batch with active uptake exhausts the limiting sugar."}}</pre>
+      </details>
+      
+      
+      
+      
+      <details class="study-bt-grading" data-test-name="glucose-drawn-to-zero" style="margin-top:6px; font-size:0.82em">
+        <summary class="muted" style="cursor:pointer; color:#2563eb">✎ Edit grading</summary>
+        <form class="study-bt-grading-form" onsubmit="return _submitStudyBehaviorTestGrading(this)"
+              data-name="glucose-drawn-to-zero"
+              style="display:flex;flex-direction:column;gap:8px;max-width:620px;margin-top:8px;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:4px">
+          <label style="color:#475569">Measure
+            <span class="muted" style="font-weight:normal">— a measure/observable name defined on this study's composite (e.g. <code>final_biomass</code>)</span><br>
+            <input name="measure" value=""
+                   placeholder="measure name on the composite module"
+                   style="width:100%;font-size:0.9em;padding:3px 6px"></label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+            <label style="color:#475569">Passes if<br>
+              <select name="op" class="study-bt-grading-op" onchange="_studyBtGradingToggle(this)" style="font-size:0.9em;padding:3px 6px">
+                <option value="&lt;=">≤ at most</option>
+                <option value="&gt;=">≥ at least</option>
+                <option value="band">within band [low, high]</option>
+                <option value="tol">within tolerance (target ± tol)</option>
+              </select></label>
+            <label class="study-bt-grading-f-value" style="color:#475569">value<br>
+              <input name="value" type="number" step="any" style="width:120px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-low" style="color:#475569;display:none">low<br>
+              <input name="low" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-high" style="color:#475569;display:none">high<br>
+              <input name="high" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-target" style="color:#475569;display:none">target<br>
+              <input name="target" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-tol" style="color:#475569;display:none">tolerance<br>
+              <input name="tolerance" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button type="submit" class="action-btn" style="font-size:0.82em">Save grading</button>
+            <span class="muted" style="font-size:0.78em">then click “Run tests” above to grade against the latest run</span>
+          </div>
+          <div class="study-bt-grading-status muted" style="font-size:0.8em"></div>
+        </form>
       </details>
       
       
@@ -1142,6 +1370,8 @@ pass_if: {"high": 0.05, "op": "at_most", "provenance": {"kind": "theory", "note"
         <span class="classification-pill classification-primary">primary</span>
         <strong style="font-size: 0.9em;">acetate-transient-overflow-peak</strong>
         
+        
+        <button type="button" class="action-btn study-behavior-test-del" data-name="acetate-transient-overflow-peak" title="Delete this behavior test" style="margin-left:auto;font-size:0.72em;line-height:1;padding:2px 6px">✕</button>
       </div>
       <div style="margin-top: 6px; font-size: 0.95em;"></div>
       
@@ -1151,6 +1381,46 @@ pass_if: {"high": 0.05, "op": "at_most", "provenance": {"kind": "theory", "note"
         
         <pre style="background:#fff; padding:8px; margin:4px 0 0 0; border:1px solid #e2e8f0; border-radius:3px; overflow-x:auto;">measure: {"kind": "peak_value", "path": "substrates.acetate", "window": "whole_run"}
 pass_if: {"low": 5.0, "op": "at_least", "provenance": {"kind": "theory", "note": "O2-capped glucose oxidation secretes acetate as overflow."}}</pre>
+      </details>
+      
+      
+      
+      
+      <details class="study-bt-grading" data-test-name="acetate-transient-overflow-peak" style="margin-top:6px; font-size:0.82em">
+        <summary class="muted" style="cursor:pointer; color:#2563eb">✎ Edit grading</summary>
+        <form class="study-bt-grading-form" onsubmit="return _submitStudyBehaviorTestGrading(this)"
+              data-name="acetate-transient-overflow-peak"
+              style="display:flex;flex-direction:column;gap:8px;max-width:620px;margin-top:8px;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:4px">
+          <label style="color:#475569">Measure
+            <span class="muted" style="font-weight:normal">— a measure/observable name defined on this study's composite (e.g. <code>final_biomass</code>)</span><br>
+            <input name="measure" value=""
+                   placeholder="measure name on the composite module"
+                   style="width:100%;font-size:0.9em;padding:3px 6px"></label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+            <label style="color:#475569">Passes if<br>
+              <select name="op" class="study-bt-grading-op" onchange="_studyBtGradingToggle(this)" style="font-size:0.9em;padding:3px 6px">
+                <option value="&lt;=">≤ at most</option>
+                <option value="&gt;=">≥ at least</option>
+                <option value="band">within band [low, high]</option>
+                <option value="tol">within tolerance (target ± tol)</option>
+              </select></label>
+            <label class="study-bt-grading-f-value" style="color:#475569">value<br>
+              <input name="value" type="number" step="any" style="width:120px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-low" style="color:#475569;display:none">low<br>
+              <input name="low" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-high" style="color:#475569;display:none">high<br>
+              <input name="high" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-target" style="color:#475569;display:none">target<br>
+              <input name="target" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-tol" style="color:#475569;display:none">tolerance<br>
+              <input name="tolerance" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button type="submit" class="action-btn" style="font-size:0.82em">Save grading</button>
+            <span class="muted" style="font-size:0.78em">then click “Run tests” above to grade against the latest run</span>
+          </div>
+          <div class="study-bt-grading-status muted" style="font-size:0.8em"></div>
+        </form>
       </details>
       
       
@@ -1179,6 +1449,8 @@ pass_if: {"low": 5.0, "op": "at_least", "provenance": {"kind": "theory", "note":
         <span class="classification-pill classification-primary">primary</span>
         <strong style="font-size: 0.9em;">acetate-specialist-grows-post-peak</strong>
         
+        
+        <button type="button" class="action-btn study-behavior-test-del" data-name="acetate-specialist-grows-post-peak" title="Delete this behavior test" style="margin-left:auto;font-size:0.72em;line-height:1;padding:2px 6px">✕</button>
       </div>
       <div style="margin-top: 6px; font-size: 0.95em;"></div>
       
@@ -1193,10 +1465,72 @@ pass_if: {"low": 0.5, "op": "at_least", "provenance": {"kind": "theory", "note":
       
       
       
+      <details class="study-bt-grading" data-test-name="acetate-specialist-grows-post-peak" style="margin-top:6px; font-size:0.82em">
+        <summary class="muted" style="cursor:pointer; color:#2563eb">✎ Edit grading</summary>
+        <form class="study-bt-grading-form" onsubmit="return _submitStudyBehaviorTestGrading(this)"
+              data-name="acetate-specialist-grows-post-peak"
+              style="display:flex;flex-direction:column;gap:8px;max-width:620px;margin-top:8px;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:4px">
+          <label style="color:#475569">Measure
+            <span class="muted" style="font-weight:normal">— a measure/observable name defined on this study's composite (e.g. <code>final_biomass</code>)</span><br>
+            <input name="measure" value=""
+                   placeholder="measure name on the composite module"
+                   style="width:100%;font-size:0.9em;padding:3px 6px"></label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+            <label style="color:#475569">Passes if<br>
+              <select name="op" class="study-bt-grading-op" onchange="_studyBtGradingToggle(this)" style="font-size:0.9em;padding:3px 6px">
+                <option value="&lt;=">≤ at most</option>
+                <option value="&gt;=">≥ at least</option>
+                <option value="band">within band [low, high]</option>
+                <option value="tol">within tolerance (target ± tol)</option>
+              </select></label>
+            <label class="study-bt-grading-f-value" style="color:#475569">value<br>
+              <input name="value" type="number" step="any" style="width:120px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-low" style="color:#475569;display:none">low<br>
+              <input name="low" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-high" style="color:#475569;display:none">high<br>
+              <input name="high" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-target" style="color:#475569;display:none">target<br>
+              <input name="target" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+            <label class="study-bt-grading-f-tol" style="color:#475569;display:none">tolerance<br>
+              <input name="tolerance" type="number" step="any" style="width:100px;font-size:0.9em;padding:3px 6px"></label>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button type="submit" class="action-btn" style="font-size:0.82em">Save grading</button>
+            <span class="muted" style="font-size:0.78em">then click “Run tests” above to grade against the latest run</span>
+          </div>
+          <div class="study-bt-grading-status muted" style="font-size:0.8em"></div>
+        </form>
+      </details>
+      
+      
+      
+      
     </li>
     
   </ul>
   
+
+  
+  <div id="study-behavior-test-authoring" style="margin-top:14px">
+    <h3 class="overview-label" style="font-size:0.95em">Declare a behavior test</h3>
+    <form class="study-behavior-test-add-form" onsubmit="return _submitStudyBehaviorTestAdd(this)" style="display:flex;flex-direction:column;gap:8px;max-width:680px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <label style="font-size:0.78em;color:#475569;flex:1;min-width:220px">Test name<br>
+          <input name="name" required placeholder="e.g. daughters-hydrated"
+                 style="width:100%;font-size:0.82em;padding:3px 6px"></label>
+        <label style="font-size:0.78em;color:#475569">Classification<br>
+          <select name="classification" style="font-size:0.82em;padding:3px 6px">
+            <option value="primary">primary</option>
+            <option value="secondary">secondary</option>
+          </select></label>
+      </div>
+      <textarea name="description" rows="2"
+                placeholder="What behavior do you expect? (the test's intent — the measure is added later via /tests)"
+                style="font-size:0.9em;padding:6px 8px;resize:vertical"></textarea>
+      <div><button type="submit" class="action-btn" style="font-size:0.82em">+ Declare a behavior test</button></div>
+    </form>
+    <div class="study-behavior-test-add-status muted" style="font-size:0.8em;margin-top:4px"></div>
+  </div>
   </div>
   </div>
 
@@ -1295,7 +1629,7 @@ pass_if: {"low": 0.5, "op": "at_least", "provenance": {"kind": "theory", "note":
     
     <p class="muted small verdict-frozen-indicator" style="margin:0 0 8px 0"
        title="Content digest (sha256, sorted-key canonical JSON) of the frozen verdict payload — a locked record, not a live recompute.">
-      <span class="frozen-glyph">🔒</span> frozen 2026-10-24 16:21 UTC ·
+      <span class="frozen-glyph">🔒</span> frozen 2026-12-14 03:32 UTC ·
       <code style="font-family:ui-monospace,monospace">14d4b141de</code>
     </p>
     
@@ -1432,6 +1766,48 @@ pass_if: {"low": 0.5, "op": "at_least", "provenance": {"kind": "theory", "note":
   </div>
 
   
+  <div class="overview-section" id="study-findings-authoring">
+    <h2 class="overview-label">Record a finding</h2>
+    
+    <ul class="synthesis-list" style="margin:0 0 12px">
+      
+      <li style="display:flex;align-items:flex-start;gap:8px">
+        <button type="button" class="action-btn study-finding-del" data-id="F-01" title="Delete finding" style="font-size:0.72em;line-height:1;padding:2px 6px">✕</button>
+        <span>The glucose specialist blooms ~116x (0.008 -&gt; 0.930 gDW) and drives the shared glucose pool to 0 by t=8.3. <span class="muted small">(novel)</span></span>
+      </li>
+      
+      <li style="display:flex;align-items:flex-start;gap:8px">
+        <button type="button" class="action-btn study-finding-del" data-id="F-02" title="Delete finding" style="font-size:0.72em;line-height:1;padding:2px 6px">✕</button>
+        <span>Oxygen-capped glucose oxidation overflows acetate into the shared pool, which peaks at 17.4 mM at t=8.25 — coincident with glucose exhaustion. <span class="muted small">(novel)</span></span>
+      </li>
+      
+      <li style="display:flex;align-items:flex-start;gap:8px">
+        <button type="button" class="action-btn study-finding-del" data-id="F-03" title="Delete finding" style="font-size:0.72em;line-height:1;padding:2px 6px">✕</button>
+        <span>The acetate specialist grows ~55x, with 93% of its biomass gain occurring after the acetate peak — niche differentiation by cross-feeding, not competitive exclusion. <span class="muted small">(novel)</span></span>
+      </li>
+      
+    </ul>
+    
+    <form class="study-finding-add-form" onsubmit="return _submitStudyFindingAdd(this)" style="display:flex;flex-direction:column;gap:8px;max-width:680px">
+      <textarea name="statement" required rows="2" placeholder="What did this study show? (one sentence)"
+                style="font-size:0.9em;padding:6px 8px;resize:vertical"></textarea>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <label style="font-size:0.78em;color:#475569">Status<br>
+          <select name="status" style="font-size:0.82em;padding:3px 6px">
+            <option value="novel">novel</option>
+            <option value="confirms">confirms literature</option>
+            <option value="partial">partial</option>
+            <option value="contradicts">contradicts</option>
+          </select></label>
+        <label style="font-size:0.78em;color:#475569;flex:1;min-width:200px">Why / mechanism (optional)<br>
+          <input name="explanation" style="width:100%;font-size:0.82em;padding:3px 6px"></label>
+        <button type="submit" class="action-btn" style="font-size:0.82em">+ Add finding</button>
+      </div>
+    </form>
+    <div class="study-finding-add-status muted" style="font-size:0.8em;margin-top:4px"></div>
+  </div>
+
+  
   <div class="overview-section"><h2 class="overview-label">Follow-ups &amp; decisions</h2>
 
     
@@ -1528,11 +1904,11 @@ pass_if: {"low": 0.5, "op": "at_least", "provenance": {"kind": "theory", "note":
 </section>
 
 </main>
-<script>window.__DASH_CONFIG__ = { mode: "snapshot", basePath: "/CRM-FBA/workbench", inputsDownloadBase: "https://github.com/vivarium-collective/CRM-FBA/raw/chore/republish-wb-eb03bb12", provenance: {"repo_slug": "vivarium-collective/CRM-FBA", "repo_url": "https://github.com/vivarium-collective/CRM-FBA", "commit": "641a71d919b81d750d7c1e52fa673e3e542ae853", "commit_url": "https://github.com/vivarium-collective/CRM-FBA/commit/641a71d919b81d750d7c1e52fa673e3e542ae853", "branch": "chore/republish-wb-eb03bb12", "generated_at": "2026-10-24 16:22 UTC"} };</script>
-<script src="/CRM-FBA/workbench/assets/data-source.js"></script>
-<script src="/CRM-FBA/workbench/assets/toast.js"></script>
+<script>window.__DASH_CONFIG__ = { mode: "snapshot", interactiveUrl: "https://github.com/vivarium-collective/CRM-FBA", basePath: "/CRM-FBA/workbench", inputsDownloadBase: "https://github.com/vivarium-collective/CRM-FBA/raw/shell-host-bundle", provenance: {"repo_slug": "vivarium-collective/CRM-FBA", "repo_url": "https://github.com/vivarium-collective/CRM-FBA", "commit": "092314c95623de3c9de53808f323791b07d47d89", "commit_url": "https://github.com/vivarium-collective/CRM-FBA/commit/092314c95623de3c9de53808f323791b07d47d89", "branch": "shell-host-bundle", "generated_at": "2026-12-14 03:36 UTC"} };</script>
+<script>(function(){var SHELL="https://vivaworkbench.org/app/assets/",BAKED="/CRM-FBA/workbench/assets/";var F=["data-source.js", "backend-features.js", "rerun-link.js", "toast.js", "configure-run.js", "perfetto-open.js", "sim-table.js", "loom-embed.js", "composite-card.js", "checklist-select.js", "progress-track.js", "comparison-view.js", "sms-launch.js", "study-detail.js", "study-feedback.js", "inline-edit.js", "capability-dock.js"],base=SHELL;try{var x=new XMLHttpRequest();x.open('HEAD',SHELL+F[0],false);x.send();if(!(x.status>=200&&x.status<400))base=BAKED;}catch(e){base=BAKED;}(function nx(i){if(i>=F.length)return;var s=document.createElement('script');s.src=base+F[i];s.onload=function(){nx(i+1);};s.onerror=function(){if(base!==BAKED){var b=document.createElement('script');b.src=BAKED+F[i];b.onload=function(){nx(i+1);};b.onerror=function(){nx(i+1);};document.head.appendChild(b);}else{nx(i+1);}};document.head.appendChild(s);})(0);})();</script>
 <script>
 window._studyName = "two-species-community";
+window.__STUDY_INVESTIGATION__ = "community-cross-feeding";  // owning investigation (feedback save routing)
 window._study = null;  // populated by _bootstrapStudy() in study-detail.js
 
 // Save handler for the Conditions → Model settings editable rows.
@@ -1643,9 +2019,6 @@ function _seedFollowupProposal(parent, proposalId) {
 window._seedFollowupStudy = _seedFollowupStudy;
 window._seedFollowupProposal = _seedFollowupProposal;
 </script>
-<script src="/CRM-FBA/workbench/assets/configure-run.js"></script>
-<script src="/CRM-FBA/workbench/assets/perfetto-open.js"></script>
-<script src="/CRM-FBA/workbench/assets/sim-table.js"></script>
 <!-- composite-card.js: shared composite-card renderer (extracted from
      walkthrough.js, study-spine-reorg Task 6) — the Model tab uses
      _renderCompositeCardFull to show the SAME rich card the Modules/
@@ -1655,12 +2028,10 @@ window._seedFollowupProposal = _seedFollowupProposal;
      which this iframe does NOT load). composite-card.js's _pcardToggleSec needs
      it to MOUNT a composite's loom — without it, opening a composite from a
      Model card stays stuck on "Resolving composite…". -->
-<script src="/CRM-FBA/workbench/assets/loom-embed.js"></script>
-<script src="/CRM-FBA/workbench/assets/composite-card.js"></script>
-<script src="/CRM-FBA/workbench/assets/checklist-select.js"></script>
-<script src="/CRM-FBA/workbench/assets/progress-track.js"></script>
-<script src="/CRM-FBA/workbench/assets/comparison-view.js"></script>
-<script src="/CRM-FBA/workbench/assets/study-detail.js"></script>
+<!-- The backend launch plugin's script (remote-pinned dispatch + the
+     "Dispatch composite" panel), quarantined out of study-detail.js. Loaded
+     BEFORE it: study-detail.js calls window.SmsLaunch.mount() while it loads,
+     and runs local-only when the file is absent. -->
 <script>
 // Re-assert the refresh-aware seed handlers AFTER study-detail.js (which
 // defines its own navigate-away _seedFollowupStudy). The embedded
@@ -1670,7 +2041,7 @@ window._seedFollowupProposal = _seedFollowupProposal;
 </script>
 <script>
 (function () {
-  // Task 8: the Configure & Run mount and the remote-run (smsvpctest) panel
+  // Task 8: the Configure & Run mount and the remote-run panel
   // were both removed from the Simulate tab — launching now lives entirely
   // in the header buttons (Reproduce / Run current spec). This block used
   // to also mount ConfigureRun into the (now-deleted) mount div and, in an
@@ -1686,10 +2057,19 @@ window._seedFollowupProposal = _seedFollowupProposal;
   // run buttons in a published read-only snapshot (reproducible-rerun-spine
   // Task 4 / G2: both equally inert with no live backend to launch against).
   if (window.__DASH_CONFIG__ && window.__DASH_CONFIG__.mode === "snapshot") {
+    // The study-detail shell does NOT load walkthrough.js (which sets this on
+    // the main SPA), so set body.snapshot here. Without it every snapshot check
+    // on this page reads false — most visibly the inline bigraph-loom embed,
+    // which then mounts in LIVE mode (?id=&live=1) and hangs forever fetching
+    // /api/composite-state?ref=… against a backend the static bundle doesn't
+    // have, instead of the baked static /api/composite-state/<id>.json.
+    document.body.classList.add("snapshot");
     var reproduceBtn = document.getElementById("study-reproduce");
     if (reproduceBtn) reproduceBtn.style.display = "none";
     var runCurrentBtn = document.getElementById("study-run-current-spec");
     if (runCurrentBtn) runCurrentBtn.style.display = "none";
+    // What a reader may re-run goes to compose-api's own run page (static/rerun-link.js).
+    if (window.RerunLink) window.RerunLink.mount(document.getElementById("study-published-rerun"), window._studyName);
   }
 })();
 </script>

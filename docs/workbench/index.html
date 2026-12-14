@@ -3,6 +3,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CRM_FBA</title>
+<!-- Vivarium mark (tab favicon). A real static file (not a data: URI) so
+     Safari and the host-keyed favicon cache resolve it reliably; versioned to
+     bust a stuck cache. session-status.js swaps to inline-SVG marks for the
+     materializing/failed states and restores this file for "ready". -->
+<link rel="icon" type="image/png" href="assets/vivarium-favicon.png">
+<link rel="shortcut icon" href="assets/vivarium-favicon.png">
+<link rel="apple-touch-icon" href="assets/vivarium-favicon.png">
 <link rel="stylesheet" href="/CRM-FBA/workbench/assets/style.css">
 <link rel="stylesheet" href="/CRM-FBA/workbench/assets/chat.css">
 <link rel="stylesheet" href="/CRM-FBA/workbench/assets/snapshot-readonly.css">
@@ -36,7 +43,7 @@
     } catch (e) { /* private mode / no URL support — falls back to default workspace */ }
   })();
 </script>
-<script src="/CRM-FBA/workbench/assets/session.js"></script>
+<script>(function(){var SHELL="https://vivaworkbench.org/app/assets/",BAKED="/CRM-FBA/workbench/assets/";var F=["session.js", "data-source.js", "backend-features.js", "render-helpers.js", "toast.js", "plugins-market.js", "confirm-modal.js", "col-resize.js", "sim-table.js", "progress-track.js", "investigation-switcher.js", "branch-source.js", "session-status.js", "workspace-picker.js", "about-pop.js", "viv-context.js"],base=SHELL;try{var x=new XMLHttpRequest();x.open('HEAD',SHELL+F[0],false);x.send();if(!(x.status>=200&&x.status<400))base=BAKED;}catch(e){base=BAKED;}(function nx(i){if(i>=F.length)return;var s=document.createElement('script');s.src=base+F[i];s.onload=function(){nx(i+1);};s.onerror=function(){if(base!==BAKED){var b=document.createElement('script');b.src=BAKED+F[i];b.onload=function(){nx(i+1);};b.onerror=function(){nx(i+1);};document.head.appendChild(b);}else{nx(i+1);}};document.head.appendChild(s);})(0);})();</script>
 <script>
 // Per-workspace branding (rail logo, title, brand text) is resolved
 // server-side at GET / and is NOT re-applied by any client script. The
@@ -250,6 +257,10 @@ html:not([data-ws-boot]) #viv-boot-overlay { display: none; }
    centrally between the brand and the WORKSPACE section label. */
 .viv-workspace-switcher { position: relative; padding: 0; margin: 10px 12px 2px 9px; }
 
+/* Repo avatar as a link to the vivaworkbench.org workspace directory. */
+.viv-ws-avatar-home { display: inline-flex; line-height: 0; border-radius: 10px; text-decoration: none; }
+.viv-ws-avatar-home:focus-visible { outline: 2px solid var(--accent, #5eb0ff); outline-offset: 2px; }
+
 /* ── Workspace picker: a self-describing header dropdown ──────────────────── */
 .viv-wsp-trigger {
   display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box;
@@ -260,15 +271,6 @@ html:not([data-ws-boot]) #viv-boot-overlay { display: none; }
   cursor: pointer; font: inherit; color: #0f172a; text-align: left;
   box-shadow: none; transition: background .12s, border-color .12s;
 }
-/* Source icon lives INSIDE the trigger box, on the right → jumps straight to the
-   Source page (repo · branch · commit). Subtle (no box of its own). */
-.viv-wsp-source-btn {
-  flex: 0 0 auto; width: 24px; height: 24px; padding: 0; margin-left: 1px;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: none; border-radius: 6px; background: transparent; color: #94a3b8;
-  cursor: pointer; font-size: 14px; line-height: 1; transition: background .12s, color .12s;
-}
-.viv-wsp-source-btn:hover { background: #eef2ff; color: #4f46e5; }
 .viv-wsp-trigger:hover { background: #f1f5f9; border-color: transparent; }
 .viv-wsp-trigger:focus-visible { outline: 2px solid #6366f1; outline-offset: 1px; }
 .viv-wsp-trigger-label { font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase; color: #94a3b8; font-weight: 700; }
@@ -297,7 +299,6 @@ body.snapshot .viv-wsp-trigger .viv-wsp-dot { color: #94a3b8; }
 .viv-rail.viv-rail-collapsed .viv-wsp-trigger {
   width: 32px; margin: 0 auto; padding: 6px; justify-content: center; gap: 0;
 }
-.viv-rail.viv-rail-collapsed .viv-wsp-source-btn,
 .viv-rail.viv-rail-collapsed .viv-wsp-trigger-names,
 .viv-rail.viv-rail-collapsed .viv-wsp-trigger-caret { display: none; }
 .viv-rail.viv-rail-collapsed .viv-wsp-trigger-current { flex: 0 0 auto; gap: 0; }
@@ -314,6 +315,17 @@ body.snapshot .viv-wsp-trigger .viv-wsp-dot { color: #94a3b8; }
   display: flex; flex-direction: column; max-height: min(60vh, 420px);
 }
 .viv-wsp-head { padding: 9px; border-bottom: 1px solid #f1f5f9; }
+/* Button at the top of the switcher dropdown: link to the vivaworkbench.org directory. */
+.viv-wsp-home {
+  display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box;
+  margin: 0 0 8px; padding: 7px 10px; font: inherit; font-size: 13px; font-weight: 600;
+  border: 1px solid #e2e8f0; border-radius: 7px; background: #f8fafc; color: #4338ca;
+  text-decoration: none; transition: background .12s, border-color .12s;
+}
+.viv-wsp-home:hover { background: #eef2ff; border-color: #c7d2fe; }
+.viv-wsp-home-arrow { font-weight: 700; }
+:root[data-theme="dark"] .viv-wsp-home { background: var(--field); border-color: var(--border-2); color: #a5b4fc; }
+:root[data-theme="dark"] .viv-wsp-home:hover { background: var(--hover); }
 .viv-wsp-search {
   width: 100%; box-sizing: border-box; padding: 7px 10px; font: inherit; font-size: 13px;
   border: 1px solid #e2e8f0; border-radius: 7px; background: #f8fafc; color: #0f172a;
@@ -374,8 +386,6 @@ body.snapshot .viv-wsp-trigger .viv-wsp-dot { color: #94a3b8; }
    already used for .inv-run-done. */
 :root[data-theme="dark"] .viv-wsp-trigger { color: var(--text); }
 :root[data-theme="dark"] .viv-wsp-trigger:hover { background: var(--hover); }
-:root[data-theme="dark"] .viv-wsp-source-btn { color: var(--text-muted); }
-:root[data-theme="dark"] .viv-wsp-source-btn:hover { background: rgba(99,102,241,0.16); color: #a5b4fc; }
 :root[data-theme="dark"] .viv-wsp-trigger-label,
 :root[data-theme="dark"] .viv-wsp-trigger-branch,
 :root[data-theme="dark"] .viv-wsp-trigger-caret,
@@ -618,14 +628,40 @@ body.snapshot .viv-wsp-trigger .viv-wsp-dot { color: #94a3b8; }
 /* Source page: two matching cards (Source panel + Branch settings). */
 #page-github { max-width: 860px; }
 #page-github .page-title { font-size: 15px; font-weight: 700; color: #0f172a; margin: 22px 0 12px; }
-.viv-branch-source, #page-github .panel.github-settings {
+/* One unified card: the wrapper owns the chrome; the two halves (Working on /
+   Open & run, then Share / GitHub) read as a single surface, split by a hairline. */
+.viv-branch-card {
   background: #fff; border: 1px solid #e6e8ec; border-radius: 12px;
-  padding: 18px 22px; margin: 0 0 18px; max-width: none; box-shadow: none;
+  margin: 0 0 18px; max-width: none; box-shadow: none;
 }
-:root[data-theme="dark"] .viv-branch-source, :root[data-theme="dark"] #page-github .panel.github-settings {
-  background: var(--panel); border-color: var(--border);
+:root[data-theme="dark"] .viv-branch-card { background: var(--panel); border-color: var(--border); }
+.viv-branch-source { padding: 18px 22px 2px; }
+#page-github .panel.github-settings {
+  border: none; background: transparent; box-shadow: none; max-width: none;
+  margin: 10px 0 0; border-radius: 0; padding: 14px 22px 18px;
+  border-top: 1px solid #eef1f4;
 }
+:root[data-theme="dark"] #page-github .panel.github-settings { border-top-color: var(--border); }
 .viv-bs-title { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8a94a6; margin: 0 0 14px; }
+.viv-bs-grouplabel { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #8a94a6; margin: 16px 0 2px; }
+/* Descriptive action rows (shared by "Open & run" and "Share"): a plain name,
+   a one-line description of what it does, and the button on the right. */
+.viv-bs-grouplead, .gh-grouplead { font-size: 12.5px; color: #6b7280; margin: 1px 0 8px; }
+.viv-act-list { display: flex; flex-direction: column; margin: 2px 0 2px; }
+.viv-act { display: flex; align-items: center; gap: 16px; padding: 11px 2px; border-top: 1px solid #f1f3f5; }
+.viv-act:first-child { border-top: none; }
+.viv-act[hidden] { display: none; }
+.viv-act-text { flex: 1; min-width: 0; }
+.viv-act-name { font-size: 13.5px; font-weight: 600; color: #1f2937; }
+.viv-act-desc { font-size: 12.5px; color: #8a94a6; margin-top: 2px; line-height: 1.4; }
+.viv-act-go { flex: none; min-width: 132px; text-align: center; justify-content: center; }
+.viv-bs-path { font-size: 12px; color: #94a3b8; font-family: ui-monospace, monospace; margin: 2px 0 0; }
+:root[data-theme="dark"] .viv-act { border-top-color: var(--border); }
+:root[data-theme="dark"] .viv-act-name { color: var(--text); }
+:root[data-theme="dark"] .viv-act-desc,
+:root[data-theme="dark"] .viv-bs-grouplead,
+:root[data-theme="dark"] .gh-grouplead,
+:root[data-theme="dark"] .viv-bs-path { color: var(--text-muted); }
 .viv-bs-row { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; padding: 6px 0; }
 .viv-bs-key { color: #6b7280; font-size: 13px; }
 .viv-bs-select, .viv-bs-commit-select {
@@ -834,10 +870,19 @@ a.viv-bs-commit:hover { text-decoration: underline; }
   <!-- LEFT RAIL -->
   <aside id="viv-rail" class="viv-rail viv-rail-collapsed">
 
-    <!-- The Vivarium brand logo was removed; the workspace badge (avatar) is now
-         the top element of the rail. The rail stays permanently collapsed (a fixed
-         icon bar) — there is no expand/resize. "About Vivarium" is reached from the
-         About button pinned in the rail footer. ⌘K still opens search. -->
+    <!-- The Vivarium brand logo was removed; the workspace badge (avatar) is the
+         top element of the rail. The rail defaults to the full labelled sidebar
+         and can be collapsed to a compact icon bar via the toggle below; the
+         choice is persisted. The right-edge handle below drag-resizes the rail
+         narrower (capped so it can't get too wide); dragging it all the way in
+         snaps to the collapsed bar. "About Vivarium" is reached from the About
+         button pinned in the rail footer. ⌘K still opens search. -->
+
+    <!-- The sidebar expand/collapse toggle lives in the Settings popover (the gear
+         at the bottom of the rail); the right-edge drag handle below also sizes the
+         rail. Both drive the persisted vivarium.rail-collapsed / rail-width state. -->
+    <div id="viv-rail-resize-handle" class="viv-rail-resize-handle" aria-hidden="true"
+         onpointerdown="_vivRailResizeStart(event)" ondblclick="_vivRailResizeReset()"></div>
 
     
     <!-- GitHub mark, defined once and reused (workspace-name link + collapsed icon). -->
@@ -849,28 +894,33 @@ a.viv-bs-commit:hover { text-decoration: underline; }
            repo/branch/commit, push & build actions. Replaces the old rail
            dropdown and the standalone Branch rail item. -->
       <div class="viv-wsp-trigger" id="viv-workspace-picker-trigger" role="button" tabindex="0"
-           title="Switch workspace — pick from your workspaces">
-        <span class="viv-ws-avatar"
-              data-ws-name="CRM_FBA" aria-hidden="true">
-          <img class="viv-ws-avatar-img" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiBjb2xvcj0iIzAwNjg1OSIgZmlsbD0iY3VycmVudENvbG9yIj48dGl0bGU+Q1JNLUZCQTwvdGl0bGU+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBkPSJNMyA1QzExIDUgNiAxMiAxMiAxMlMxMyA1IDIwIDVNMyAxMkgyME0zIDE5QzExIDE5IDYgMTIgMTIgMTJTMTMgMTkgMjAgMTkiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIyLjYiLz48Y2lyY2xlIGN4PSIzIiBjeT0iNSIgcj0iMi4zIi8+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMTcuMiAyLjJoNS42djUuNmgtNS42WiIvPjxjaXJjbGUgY3g9IjMiIGN5PSIxMiIgcj0iMi4zIi8+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMTcuMiA5LjJoNS42djUuNmgtNS42WiIvPjxjaXJjbGUgY3g9IjMiIGN5PSIxOSIgcj0iMi4zIi8+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMTcuMiAxNi4yaDUuNnY1LjZoLTUuNloiLz48L3N2Zz4=" alt="" loading="lazy"
-               onerror="this.remove(); this.parentNode.classList.add('viv-ws-avatar-mono');">
-          <span class="viv-ws-mono"></span>
-          <span class="viv-wsp-dot viv-wsp-ready" title="workspace loaded">●</span>
-        </span>
+           title="CRM_FBA — click to switch workspace">
+        <!-- The repo avatar links to the vivaworkbench.org directory of all workspaces;
+             stopPropagation so it navigates rather than opening the switcher dropdown
+             (the chip/caret still opens that). target=_top escapes any embedding iframe. -->
+        <a class="viv-ws-avatar-home" href="https://vivaworkbench.org" target="_top" rel="noopener"
+           title="Vivarium Workbench — all workspaces" aria-label="Vivarium Workbench — all workspaces"
+           onclick="event.stopPropagation()">
+          <span class="viv-ws-avatar"
+                data-ws-name="CRM_FBA" aria-hidden="true">
+            <img class="viv-ws-avatar-img" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiBjb2xvcj0iIzAwNjg1OSIgZmlsbD0iY3VycmVudENvbG9yIj48dGl0bGU+Q1JNLUZCQTwvdGl0bGU+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBkPSJNMyA1QzExIDUgNiAxMiAxMiAxMlMxMyA1IDIwIDVNMyAxMkgyME0zIDE5QzExIDE5IDYgMTIgMTIgMTJTMTMgMTkgMjAgMTkiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIyLjYiLz48Y2lyY2xlIGN4PSIzIiBjeT0iNSIgcj0iMi4zIi8+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMTcuMiAyLjJoNS42djUuNmgtNS42WiIvPjxjaXJjbGUgY3g9IjMiIGN5PSIxMiIgcj0iMi4zIi8+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMTcuMiA5LjJoNS42djUuNmgtNS42WiIvPjxjaXJjbGUgY3g9IjMiIGN5PSIxOSIgcj0iMi4zIi8+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMTcuMiAxNi4yaDUuNnY1LjZoLTUuNloiLz48L3N2Zz4=" alt="" loading="lazy"
+                 onerror="this.remove(); this.parentNode.classList.add('viv-ws-avatar-mono');">
+            <span class="viv-ws-mono"></span>
+            <span class="viv-wsp-dot viv-wsp-ready" title="workspace loaded">●</span>
+          </span>
+        </a>
         <span class="viv-wsp-trigger-current">
           <span class="viv-wsp-trigger-names">
             <strong><a class="viv-ws-home-link" href="https://github.com/vivarium-collective/CRM-FBA" target="_blank" rel="noopener"
                  title="Open CRM_FBA home" onclick="event.stopPropagation()">CRM_FBA</a></strong>
-            <span class="viv-wsp-trigger-branch" title="branch: chore/republish-wb-eb03bb12">chore/republish-wb-eb03bb12</span>
+            <span class="viv-wsp-trigger-branch" title="branch: shell-host-bundle">shell-host-bundle</span>
           </span>
         </span>
         <span class="viv-wsp-trigger-caret" aria-hidden="true">▾</span>
-        <button class="viv-wsp-source-btn" id="viv-wsp-source-btn" type="button"
-                title="Open Source — repository · branch · commit" aria-label="Open Source page">↗</button>
         <!-- Shown only when the rail is collapsed: a hover flyout naming the workspace. -->
         <span class="viv-ws-flyout" aria-hidden="true">
           <strong><a class="viv-ws-home-link" href="https://github.com/vivarium-collective/CRM-FBA" target="_blank" rel="noopener" onclick="event.stopPropagation()">CRM_FBA</a></strong>
-          <span class="viv-ws-flyout-branch">chore/republish-wb-eb03bb12</span>
+          <span class="viv-ws-flyout-branch">shell-host-bundle</span>
           <span class="viv-ws-flyout-hint">click to switch workspace</span>
         </span>
       </div>
@@ -932,6 +982,9 @@ a.viv-bs-commit:hover { text-decoration: underline; }
          of the scroll region, ChatGPT-sidebar style. -->
     <div class="viv-rail-scroll">
 
+    <!-- WORKSPACE group: the SPA pages -->
+    <div class="viv-rail-group" data-rail-group="workspace">
+      <div class="viv-rail-group-head">WORKSPACE</div>
     <!-- Primary nav -->
     <nav class="viv-rail-section" role="tablist">
       <!-- Search: opens the global search palette (studies, catalog, registry,
@@ -942,9 +995,8 @@ a.viv-bs-commit:hover { text-decoration: underline; }
          title="Search everything (⌘K)" aria-label="Search the workbench"
          onclick="event.preventDefault();(window._vivOpenGlobalSearch||_vivToggleRailSearch)();return false;">
         <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <circle cx="11" cy="11" r="7"/>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
           </svg>
         </span>
         <span class="viv-rail-link-label">Search</span>
@@ -954,17 +1006,11 @@ a.viv-bs-commit:hover { text-decoration: underline; }
            TOP of the nav, directly under Search. Branching-fan (DAG) icon. -->
       <a href="#investigations"    class="viv-rail-link menu-link" data-page="investigations">
         <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <rect x="2.5" y="9" width="6" height="6"/>
-            <rect x="16" y="3" width="5.5" height="4"/>
-            <rect x="16" y="10" width="5.5" height="4"/>
-            <rect x="16" y="17" width="5.5" height="4"/>
-            <path d="M8.5 12L16 5"/>
-            <path d="M8.5 12h7.5"/>
-            <path d="M8.5 12L16 19"/>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <circle cx="7.5" cy="4.5" r="2"/><circle cx="4.5" cy="11.5" r="2"/><path d="M6.6 6.3 5.2 9.6M9.3 5.6 12.6 10.2"/><circle cx="15.5" cy="13.5" r="4"/><path d="m18.3 16.3 3 3"/>
           </svg>
         </span>
-        <span class="viv-rail-link-label">Investigations</span>
+        <span class="viv-rail-link-label">Investigate</span>
       </a>
       <!-- Resources: the workspace's source material. A single tab with two
            sub-tabs — "Datasets & references" (the /api/inputs datasets,
@@ -974,87 +1020,140 @@ a.viv-bs-commit:hover { text-decoration: underline; }
            Icon: a stack of documents — a dog-eared front page over a second page. -->
       <a href="#resources" id="rail-resources" class="viv-rail-link menu-link" data-page="resources">
         <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <path d="M8 6 H6 a1 1 0 0 0 -1 1 V19.5 a1 1 0 0 0 1 1 H15 V18"/>
-            <path d="M8 4 H15 L18 7 V18 H8 Z"/>
-            <path d="M15 4 V7 H18"/>
-            <path d="M10.5 10.5 H15.5"/>
-            <path d="M10.5 13 H15.5"/>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <path d="M8 6V4.5A1.4 1.4 0 0 1 9.4 3.1H17A1.4 1.4 0 0 1 18.4 4.5V18A1.4 1.4 0 0 1 17 19.4H15.8"/><rect x="4" y="6" width="11.5" height="15" rx="1.4"/><path d="M7.3 11h5M7.3 14.5h5M7.3 18h3"/>
           </svg>
         </span>
         <span class="viv-rail-link-label">Resources</span>
       </a>
-      <!-- Registry: 3×2 grid of stores — the type catalog. A row of circles
-           (continuous-type stores) over a row of squares (discrete/struct
-           stores) reads as "different KINDS of stores" — the registry's
-           heterogeneous-types semantics. -->
+      <!-- Catalog: a clean 2×2 grid of equal rounded tiles — the module catalog
+           reads as "a gallery of interchangeable things to pick from". -->
       <a href="#market"            class="viv-rail-link menu-link" data-page="market">
         <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <circle cx="6"  cy="7" r="2.2"/>
-            <circle cx="12" cy="7" r="2.2"/>
-            <circle cx="18" cy="7" r="2.2"/>
-            <rect x="3.8"  y="14.8" width="4.4" height="4.4" rx="0.3"/>
-            <rect x="9.8"  y="14.8" width="4.4" height="4.4" rx="0.3"/>
-            <rect x="15.8" y="14.8" width="4.4" height="4.4" rx="0.3"/>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <rect x="2.5" y="2.5" width="8" height="8" rx="1.3"/><rect x="13.5" y="2.5" width="8" height="8" rx="1.3"/><rect x="2.5" y="13.5" width="8" height="8" rx="1.3"/><rect x="13.5" y="13.5" width="8" height="8" rx="1.3"/>
           </svg>
         </span>
         <span class="viv-rail-link-label">Catalog</span>
       </a>
-      <!-- Processes: a tall process box with an arrow feeding in (left) and an
-           arrow exiting (right), both outside the box — input → process → output.
-           Sits under Registry (its artifacts are discovered there). -->
+      <!-- Process: a ported process box (input/output nodes on each side) that
+           fans out through a bus into two child boxes — input → process → outputs,
+           the flow-chart reading of a transformation step. -->
       <a href="#modules"           class="viv-rail-link menu-link" data-page="modules">
         <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <rect x="9.5" y="3.5" width="5" height="17" rx="1.5"/>
-            <path d="M1.5 12 H6.5"/>
-            <path d="M4.5 9.5 L7 12 L4.5 14.5"/>
-            <path d="M17.5 12 H22.5"/>
-            <path d="M20 9.5 L22.5 12 L20 14.5"/>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <rect x="8" y="8.5" width="8" height="7" rx="1.3"/><circle cx="3.5" cy="12" r="2"/><circle cx="20.5" cy="12" r="2"/><path d="M5.5 12h2.5M16 12h2.5"/>
+          </svg>
+        </span>
+        <span class="viv-rail-link-label">Process</span>
+      </a>
+      <a href="#simulations"       class="viv-rail-link menu-link" data-page="simulations">
+        <span class="viv-rail-link-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <ellipse cx="12" cy="5" rx="8.5" ry="3"/><path d="M3.5 5v14a8.5 3 0 0 0 17 0V5M3.5 12a8.5 3 0 0 0 17 0"/>
+          </svg>
+        </span>
+        <span class="viv-rail-link-label">Runs DB</span>
+      </a>
+      <!-- Branch: the Source/Branch page (#page-github) — repo · branch · commit,
+           re-point source, and (locally) publish a branch to vivaworkbench.org.
+           Its own rail tab again; the workspace-switcher chip above is now
+           switch-only. Hash route #github unchanged. -->
+      <a href="#github"            class="viv-rail-link menu-link" data-page="github">
+        <span class="viv-rail-link-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 8v8M18 10a6 6 0 0 1-6 6H8"/>
+          </svg>
+        </span>
+        <span class="viv-rail-link-label">Branch</span>
+      </a>
+    </nav>
+    </div><!-- /.viv-rail-group[workspace] -->
+
+    <!-- Dockable panels: Studies / Chat / Code open as INSET WINDOWS you can dock
+         (left / right / top / bottom) and resize — a different kind of control from
+         the page-nav tabs above, so they're grouped together and set apart in their
+         own bordered well. These are NOT .menu-links (page switches leave their open
+         state alone); JS binds them by id, so they behave the same here as when they
+         lived in the primary nav. The nav groups (WORKSPACE / STUDY TOOLS /
+         EXTENSIONS) stack straight down from the top; the active investigation's
+         study list follows and takes the remaining scroll height. -->
+    <!-- STUDY TOOLS group: browsers + tools -->
+    <div class="viv-rail-group" data-rail-group="study-tools">
+      <div class="viv-rail-group-head">STUDY TOOLS</div>
+    <nav class="viv-rail-dock-group" role="group" aria-label="Dockable panels">
+      <a href="#" id="viv-studies-toggle" class="viv-rail-link" role="button" aria-pressed="false" title="Studies browser">
+        <span class="viv-rail-link-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="8" y="2" width="8" height="4" rx="1.1"/><circle cx="8.6" cy="11" r=".75" fill="currentColor" stroke="none"/><circle cx="8.6" cy="14.5" r=".75" fill="currentColor" stroke="none"/><circle cx="8.6" cy="18" r=".75" fill="currentColor" stroke="none"/><path d="M11.5 11h5M11.5 14.5h5M11.5 18h3.5"/>
+          </svg>
+        </span>
+        <span class="viv-rail-link-label">Studies</span>
+      </a>
+      <!-- Study: the SINGLE open study (study-panel.js). Its own rail tab, paired
+           with the Studies browser above. Icon = a document with a chart line (one
+           study's detail). Placement-switchable (Page / Panel / Window) in Settings. -->
+      <a href="#" id="viv-study-toggle" class="viv-rail-link" role="button" aria-pressed="false" title="The open study">
+        <span class="viv-rail-link-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 16.5l2.5-2.5 2 2 2.5-3"/>
+          </svg>
+        </span>
+        <span class="viv-rail-link-label">Study</span>
+      </a>
+      <a href="#" id="viv-cycle-toggle" class="viv-rail-link" role="button" aria-pressed="false" title="Discovery engine cycle — run the cycle on the loaded investigation">
+        <span class="viv-rail-link-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <!-- cycle: circular refresh arrows around a central layers stack -->
+            <path d="m12 8 4 2.1-4 2.1-4-2.1 4-2.1Z"/><path d="m8 12.2 4 2.1 4-2.1"/><path d="M4.2 8.6A8.2 8.2 0 0 1 18 5.6l2 1.9"/><path d="M20 3.2v4.3h-4.3"/><path d="M19.8 15.4A8.2 8.2 0 0 1 6 18.4l-2-1.9"/><path d="M4 20.8v-4.3h4.3"/>
+          </svg>
+        </span>
+        <span class="viv-rail-link-label">Discovery</span>
+      </a>
+      <a href="#" id="viv-registry-toggle" class="viv-rail-link" role="button" aria-pressed="false" title="Registry browser — composites, processes, analyses &amp; visualizations">
+        <span class="viv-rail-link-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <circle cx="4.5" cy="5.5" r="2"/><rect x="2.6" y="10" width="3.8" height="3.8" rx=".6"/><path d="M4.5 16.3 6.8 18.6 4.5 20.9 2.2 18.6Z"/><path d="M9.5 5.5h11M9.5 11.9h11M9.5 18.6h11"/>
           </svg>
         </span>
         <span class="viv-rail-link-label">Registry</span>
       </a>
-      <a href="#simulations"       class="viv-rail-link menu-link" data-page="simulations">
+      <a href="#" id="viv-ai-toggle" class="viv-rail-link" role="button" aria-pressed="false" title="Chat">
         <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <ellipse cx="12" cy="6" rx="8" ry="3"/>
-            <path d="M4 6v12c0 1.657 3.582 3 8 3s8-1.343 8-3V6"/>
-            <path d="M4 12c0 1.657 3.582 3 8 3s8-1.343 8-3"/>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <path d="M5 3.5h14A2 2 0 0 1 21 5.5v10a2 2 0 0 1-2 2H9L3 21V5.5a2 2 0 0 1 2-2Z"/><circle cx="7.5" cy="10.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12" cy="10.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16.5" cy="10.5" r=".7" fill="currentColor" stroke="none"/>
           </svg>
         </span>
-        <span class="viv-rail-link-label">Runs</span>
+        <span class="viv-rail-link-label">Chat</span>
       </a>
-      <!-- Visualizations: axes + line-chart polyline + data points.
-           Polyline style (vs the previous smooth sigmoid) reads more
-           clearly as "scientific plot" at rail-icon size — matches the
-           chart-icon convention common across viz / analytics UIs and
-           the mockup's iconography. -->
-      <a href="#visualizations"    class="viv-rail-link menu-link" data-page="visualizations">
+      <a href="#" id="viv-code-toggle" class="viv-rail-link" role="button" aria-pressed="false" title="Process code">
         <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <!-- L-shaped axes -->
-            <path d="M4 4 V20 H20"/>
-            <!-- chart polyline: low-left → peak → dip → higher peak → settle -->
-            <path d="M7 16 L 10 11 L 13 14 L 16 8 L 19 10"/>
-            <!-- data points at each vertex -->
-            <circle cx="7"  cy="16" r="1.05" fill="currentColor" stroke="none"/>
-            <circle cx="10" cy="11" r="1.05" fill="currentColor" stroke="none"/>
-            <circle cx="13" cy="14" r="1.05" fill="currentColor" stroke="none"/>
-            <circle cx="16" cy="8"  r="1.05" fill="currentColor" stroke="none"/>
-            <circle cx="19" cy="10" r="1.05" fill="currentColor" stroke="none"/>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/>
           </svg>
         </span>
-        <span class="viv-rail-link-label">Explore</span>
+        <span class="viv-rail-link-label">Code</span>
       </a>
-      <!-- The Branch page (#github) is no longer a rail item — it's reached by
-           clicking the workspace source display at the top of the rail (see
-           #viv-workspace-switcher). Hash route #github kept for back-compat.
-           Studies / Chat / Code moved to the dockable-panels group below. -->
     </nav>
+    </div><!-- /.viv-rail-group[study-tools] -->
 
-    <!-- Studies of the active investigation, dependency-ordered. -->
+    <!-- EXTENSIONS (PLUGINS) group: one row per plugin, populated by plugin-loader.js
+         (Task 2). Starts data-empty; the loader clears that when it adds rows. -->
+    <div class="viv-rail-group viv-plugin-dock-group" data-rail-group="extensions" id="viv-rail-extensions" data-empty>
+      <div class="viv-rail-group-head">
+        <span class="viv-rail-group-head-label">EXTENSIONS</span>
+        <a href="#market" class="viv-rail-ext-add menu-link" data-page="market" onclick="_setMarketType('plugin')" role="button" title="Add plugins — open the Catalog" aria-label="Add plugins">+</a>
+      </div>
+      <!-- Zero-state: shown only while the group is data-empty (no enabled plugins). -->
+      <div class="viv-plugin-empty-hint">No plugins yet.</div>
+      <!-- plugin rows (one per plugin) are injected here by plugin-loader.js -->
+      <!-- (Overflow is handled rail-wide by rail-overflow.js's "⋯ More" box, below the
+           scroll region — no longer a per-EXTENSIONS disclosure.) -->
+    </div>
+
+    <!-- Studies of the active investigation, dependency-ordered. Last in the scroll
+         region so the fixed nav groups above it stay put and this list takes the
+         remaining height (scrolling when long). -->
     <div class="viv-rail-section" id="viv-rail-studies-section">
       <!-- Sticky header: the search field (hidden until the header magnifier is
            clicked) stays pinned at the top of the scroll region while the study
@@ -1075,178 +1174,115 @@ a.viv-bs-commit:hover { text-decoration: underline; }
 
     </div><!-- /.viv-rail-scroll -->
 
-    <!-- Dockable panels (pinned to the rail bottom): Studies / Chat / Code open as
-         INSET WINDOWS you can dock (left / right / top / bottom) and resize — a
-         different kind of control from the page-nav tabs above, so they're grouped
-         together and set apart in their own bordered well. These are NOT .menu-links
-         (page switches leave their open state alone); JS binds them by id, so they
-         behave the same here as when they lived in the primary nav. -->
-    <nav class="viv-rail-dock-group" role="group" aria-label="Dockable panels">
-      <a href="#" id="viv-studies-toggle" class="viv-rail-link" role="button" aria-pressed="false" title="Studies browser">
-        <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <circle cx="4.5" cy="6"  r="1.2" fill="currentColor" stroke="none"/>
-            <path d="M9 6 H20"/>
-            <circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/>
-            <path d="M9 12 H20"/>
-            <circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/>
-            <path d="M9 18 H20"/>
-          </svg>
-        </span>
-        <span class="viv-rail-link-label">Studies</span>
-      </a>
-      <a href="#" id="viv-ai-toggle" class="viv-rail-link" role="button" aria-pressed="false" title="Chat">
-        <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <rect x="5" y="8" width="14" height="10" rx="2.5"/>
-            <path d="M12 4.5 V8"/>
-            <circle cx="12" cy="3.6" r="0.9"/>
-            <circle cx="9.5" cy="13" r="1" fill="currentColor" stroke="none"/>
-            <circle cx="14.5" cy="13" r="1" fill="currentColor" stroke="none"/>
-            <path d="M3 12 V15 M21 12 V15"/>
-          </svg>
-        </span>
-        <span class="viv-rail-link-label">Chat</span>
-      </a>
-      <a href="#" id="viv-code-toggle" class="viv-rail-link" role="button" aria-pressed="false" title="Process code">
-        <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <polyline points="16 18 22 12 16 6"/>
-            <polyline points="8 6 2 12 8 18"/>
-          </svg>
-        </span>
-        <span class="viv-rail-link-label">Code</span>
-      </a>
-      <!-- Light / dark theme toggle lives in the grouped well too (not tucked at
-           the very bottom). A hairline divider separates this app control from
-           the three dockable-panel launchers above it. -->
-      <div class="viv-rail-dock-sep" aria-hidden="true"></div>
-      <div class="viv-rail-theme-footer">
-        <button class="viv-theme-toggle" id="viv-theme-toggle" type="button" role="switch" aria-checked="false"
-                title="Toggle dark / light mode" aria-label="Toggle dark mode" onclick="_toggleTheme()">
-          <span class="viv-theme-ico viv-theme-sun" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
-          <span class="viv-theme-ico viv-theme-moon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></span>
-          <span class="viv-theme-thumb" aria-hidden="true"></span>
-        </button>
-      </div>
-    </nav>
-
-    <!-- Footer (pinned): About Vivarium. Replaces the brand-logo link that used
-         to open the About page. -->
+    <!-- Footer (pinned): Settings · About. Settings is an app control (its gear +
+         popover), not a study tool, so it lives here, not in STUDY TOOLS. (The
+         old footer "Plugins" link was dropped — the EXTENSIONS [+] opens the Catalog.) -->
     <div class="viv-rail-footer viv-rail-bottom-footer">
-      <a href="#about" id="viv-rail-about" class="viv-rail-link menu-link" data-page="about" title="About Vivarium Workbench">
+      <div class="viv-rail-settings-wrap">
+        <a href="#" id="viv-settings-toggle" class="viv-rail-link" role="button"
+           aria-haspopup="dialog" aria-expanded="false" title="Settings"
+           onclick="_vivToggleSettings(event)">
+          <span class="viv-rail-link-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+              <path d="M9.5 2h5l.6 3 2 .9 2.6-1.5 2.5 4.3-2.4 2v2.6l2.4 2-2.5 4.3-2.6-1.5-2 .9-.6 3h-5l-.6-3-2-.9-2.6 1.5-2.5-4.3 2.4-2v-2.6l-2.4-2 2.5-4.3L7 5.9l2-.9Z"/><circle cx="12" cy="12" r="3.2"/>
+            </svg>
+          </span>
+          <span class="viv-rail-link-label">Settings</span>
+        </a>
+        <div id="viv-settings-popover" class="viv-settings-popover" role="dialog" aria-label="Settings" hidden>
+          <div class="viv-settings-pop-title">Settings</div>
+          <div class="viv-settings-row">
+            <span class="viv-settings-row-label">Appearance</span>
+            <span class="viv-settings-theme">
+              <span class="viv-settings-theme-name">Light / Dark</span>
+              <button class="viv-theme-toggle" id="viv-theme-toggle" type="button" role="switch" aria-checked="false"
+                      title="Toggle dark / light mode" aria-label="Toggle dark mode" onclick="_toggleTheme()">
+                <span class="viv-theme-ico viv-theme-sun" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+                <span class="viv-theme-ico viv-theme-moon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></span>
+                <span class="viv-theme-thumb" aria-hidden="true"></span>
+              </button>
+            </span>
+          </div>
+          <div class="viv-settings-row">
+            <span class="viv-settings-row-label">Sidebar</span>
+            <button id="viv-rail-toggle" class="viv-settings-sidebar-btn" type="button"
+                    aria-controls="viv-rail" aria-expanded="false"
+                    title="Open sidebar" aria-label="Open sidebar"
+                    onclick="_vivToggleRail()">
+              <svg class="viv-rail-toggle-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <line x1="9" y1="4" x2="9" y2="20"/>
+              </svg>
+              <span id="viv-rail-toggle-text">Expand</span>
+            </button>
+          </div>
+          <div class="viv-settings-row">
+            <span class="viv-settings-row-label">Panels</span>
+            <button class="viv-settings-sidebar-btn" type="button"
+                    title="Reset all docked panels to their default layout"
+                    onclick="_vivResetPanels && _vivResetPanels()">Reset layout</button>
+          </div>
+          <div class="viv-settings-row">
+            <span class="viv-settings-row-label">Tabs</span>
+            <button id="viv-rail-tabs-trigger" class="viv-settings-sidebar-btn" type="button"
+                    title="Show or hide each tab and choose where it opens — a page, a dockable panel, or a window (per workspace)">Customize…</button>
+          </div>
+          <!-- Unified Tabs popover: ONE row per tab merging show/hide AND placement
+               into a single segmented control (Page / Panel / Window / Off). Built by
+               rail-placement-ui.js; a placement pick reloads to realize it, show/hide
+               is live. Replaces the old separate "Customize sidebar" + "Tab placement"
+               popovers. -->
+          <div id="viv-rail-tabs-pop" class="viv-rail-customize-pop viv-rail-tabs-pop" role="dialog" aria-label="Tabs" hidden>
+            <div class="viv-settings-pop-title">Tabs</div>
+            <div class="viv-settings-pop-hint">Show or hide each tab, and choose where it opens.</div>
+            <div id="viv-rail-tabs-list" class="viv-rail-tabs-list"></div>
+            <div class="viv-rail-customize-actions">
+              <button id="viv-rail-tabs-reset" class="viv-settings-sidebar-btn" type="button"
+                      title="Restore all tabs and placements for this workspace">Reset</button>
+            </div>
+          </div>
+        </div>
+      </div><!-- /.viv-rail-settings-wrap -->
+      <button type="button" id="viv-rail-about" class="viv-rail-link" aria-haspopup="dialog" aria-expanded="false" aria-controls="viv-about-pop" title="About Vivarium Workbench">
         <span class="viv-rail-link-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
-            <circle cx="12" cy="12" r="9"/>
-            <path d="M12 11 V16.5"/>
-            <circle cx="12" cy="7.6" r="0.95" fill="currentColor" stroke="none"/>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="viv-rail-link-svg">
+            <circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>
           </svg>
         </span>
         <span class="viv-rail-link-label">About</span>
-      </a>
+      </button>
     </div>
 
   </aside>
 
+  <div id="viv-about-pop" class="viv-about-pop" role="dialog" aria-label="About Vivarium Workbench" hidden>
+    <div class="viv-about-pop-head">
+      <img class="viv-about-pop-logo" src="assets/vivarium-logo.png" alt="Vivarium"
+           data-light-src="assets/vivarium-logo.png"
+           data-dark-src="assets/vivarium-logo-dark.png"
+           onerror="if(this.dataset.lightSrc&&this.src.indexOf('logo-dark')>=0){this.src=this.dataset.lightSrc;}">
+      <strong>Vivarium Workbench</strong>
+    </div>
+    <p class="viv-about-pop-tag">A local, git-backed workspace for multi-scale simulations of cells and other living systems.</p>
+    <ul class="viv-about-pop-links">
+      <li><a href="https://vivaworkbench.org" target="_blank" rel="noopener">vivaworkbench.org — explore the ecosystem <span aria-hidden="true">↗</span></a></li>
+      <li><a href="https://vivarium-collective.github.io/viva-docs/" target="_blank" rel="noopener">User's guide <span aria-hidden="true">↗</span></a></li>
+      <li><a href="https://github.com/vivarium-collective" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a></li>
+    </ul>
+    <div class="viv-about-pop-foot">Built by <a href="https://vivariumlab.com" target="_blank" rel="noopener">Vivarium Lab <span aria-hidden="true">↗</span></a></div>
+  </div><!-- /viv-about-pop -->
+
   <!-- MAIN: topbar + content -->
   <div class="viv-main">
 
-    <!-- Read-only snapshot banner — hidden in local mode; shown when body.snapshot is set.
-         The link points at the vivarium-workbench repo (clone + `vivarium-workbench
-         serve` to run the full interactive workbench locally); there is no hosted
-         interactive version. -->
-    <div id="snapshot-banner">
-      <span class="snap-msg-full">Read-only snapshot &mdash; run the workbench locally for the full interactive version.</span>
-      <span class="snap-msg-short">Read-only snapshot</span>
-      <a id="snapshot-interactive-link"
-         href="https://github.com/vivarium-collective/vivarium-workbench#readme"
-         target="_blank" rel="noopener">Get vivarium-workbench on GitHub →</a>
-    </div>
+    <!-- Read-only snapshot: no top banner. The read-only state is shown by the
+         grey status dot on the rail avatar (its tooltip says "Read-only"), set in
+         workspace-picker.js when body.snapshot is active. -->
 
     <!-- Top banner removed — was a non-functional breadcrumb + "Coming soon" Share/settings placeholders + a decorative avatar. -->
 
     <main class="viv-content pages" id="viv-content">
-
-<!-- ===== PAGE: ABOUT (opened from the Vivarium brand logo) ===== -->
-<section id="page-about" class="page" data-page="about">
-  <div class="page-fill">
-    <div class="about-page">
-
-      <header class="about-hero">
-        <img class="about-logo" src="assets/vivarium-logo.png" alt="Vivarium"
-             data-light-src="assets/vivarium-logo.png"
-             data-dark-src="assets/vivarium-logo-dark.png"
-             onerror="if(this.dataset.lightSrc&&this.src.indexOf('logo-dark')>=0){this.src=this.dataset.lightSrc;}">
-        <div class="about-hero-text">
-          <h1>Vivarium&nbsp;Workbench</h1>
-          <p class="about-tagline">A local, git-backed workspace for building, running, and sharing
-            multi-scale simulations of cells and other living systems.</p>
-        </div>
-      </header>
-
-      <section class="about-block">
-        <h2>What is Vivarium?</h2>
-        <p><strong>Vivarium</strong> is a framework for <em>integrative, multi-scale</em> modeling. Instead of one
-          monolithic model, you write small, self-contained <strong>Processes</strong> — each describing one
-          mechanism (metabolism, gene expression, physics, transport) — and wire them together into
-          <strong>Composites</strong> that share state through a typed <em>bigraph</em>. Processes advance in time
-          (<em>Temporal</em>) or transform state as dataflow (<em>Steps</em>), and any composite can itself be used
-          as a process inside a larger one. This makes models modular, reusable, and composable across scales —
-          from molecules to whole cells to colonies.</p>
-        <p class="about-fineprint">Built on <code>process-bigraph</code> and <code>bigraph-schema</code>.</p>
-      </section>
-
-      <section class="about-block">
-        <h2>What is the Workbench?</h2>
-        <p>The Workbench is a web UI over a Vivarium <strong>workspace</strong> — a directory of composites,
-          studies, investigations, and data. It reads <em>and writes</em> that workspace, committing every action
-          to a git branch so you get a full audit trail. From here you can browse the registry, configure and run
-          simulations, explore a composite's wiring, organize work into studies and investigations, and view the
-          resulting reports and visualizations.</p>
-      </section>
-
-      <section class="about-block">
-        <h2>Finding your way around</h2>
-        <p>The left rail is a compact icon bar — hover any icon to see its name. It has three parts:</p>
-        <ul class="about-steps">
-          <li><strong>Workspace badge</strong> (top) — the avatar for the workspace you're in; click it to
-            switch workspaces or open its <em>Source</em> (repository · branch · commit).</li>
-          <li><strong>Pages</strong> — <strong>Investigations</strong> (the default view),
-            <strong>Resources</strong> (datasets, references, and expert notes, plus the curated scientific
-            resources a workspace ships), <strong>Catalog</strong> and <strong>Registry</strong> (the
-            Composites and Processes you can configure, explore, and run), <strong>Runs</strong> (every
-            simulation you've launched, with its results and artifacts), and <strong>Explore</strong>
-            (interactive analysis &amp; visualization matched to what your runs produced).</li>
-          <li><strong>Panels</strong> (grouped at the bottom) — <strong>Studies</strong>,
-            <strong>Chat</strong>, and <strong>Code</strong> open as inset windows you can dock to any edge
-            and resize, so a study list, the AI assistant, or a process's source can sit beside your work.</li>
-        </ul>
-        <p class="about-fineprint">Tip: open <strong>Catalog → Composites</strong>, pick a composite (e.g.
-          <code>ecoli_baseline</code>), set <strong>Steps</strong>, and hit <strong>▶ Run</strong> — progress
-          and figures appear under <em>Outputs</em>. Press <kbd>⌘K</kbd> to search everything.</p>
-      </section>
-
-      <section class="about-block">
-        <h2>Learn more</h2>
-        <p>New to Vivarium, or want the full walkthrough? The <strong>user's guide</strong> covers getting
-          started, building and composing models, running studies, and working with the AI agents — with a
-          reference for the skills, HTTP API, and schemas.</p>
-      </section>
-
-      <footer class="about-links">
-        <a class="about-link-btn" href="https://vivarium-collective.github.io/viva-docs/" target="_blank" rel="noopener">
-          User's guide ↗</a>
-        <a class="about-link-btn about-link-ghost" href="https://vivariumlab.com" target="_blank" rel="noopener">
-          Vivarium Lab website ↗</a>
-        <a class="about-link-btn about-link-ghost" href="https://github.com/vivarium-collective" target="_blank" rel="noopener">
-          GitHub: vivarium-collective ↗</a>
-        <a class="about-link-btn about-link-ghost" href="https://github.com/vivarium-collective/process-bigraph" target="_blank" rel="noopener">
-          process-bigraph ↗</a>
-      </footer>
-
-    </div>
-  </div>
-</section>
 
 <!-- ===== PAGE: AUDIT (read-only L0-L5 reproducibility report) ===== -->
 <section id="page-audit" class="page" data-page="audit">
@@ -1255,16 +1291,6 @@ a.viv-bs-commit:hover { text-decoration: underline; }
   <div id="audit-render" class="panel">
     <p class="muted" style="font-style:italic">Loading audit…</p>
   </div>
-</section>
-
-<!-- ===== PAGE: ANALYSIS TOOLS ===== -->
-<section id="page-visualizations" class="page" data-page="visualizations">
-  <div class="panel">
-    <div id="analyses-gallery" class="analyses-gallery">
-      <p class="empty-state">Loading&hellip;</p>
-    </div>
-  </div>
-
 </section>
 
 <!-- ===== PAGE: RESOURCES — the workspace's source material on ONE scrolling
@@ -1324,10 +1350,9 @@ a.viv-bs-commit:hover { text-decoration: underline; }
       
       <div class="market-facets" id="market-facets" role="tablist">
         <button class="market-facet active" data-facet="repo"          onclick="_setMarketFacet('repo')" role="tab" title="Browse whole repositories in the ecosystem">Repositories</button>
-        <button class="market-facet"        data-facet="process"       onclick="_setMarketFacet('process')" role="tab">Processes</button>
-        <button class="market-facet"        data-facet="composite"     onclick="_setMarketFacet('composite')" role="tab">Composites</button>
-        <button class="market-facet"        data-facet="study"         onclick="_setMarketFacet('study')" role="tab">Studies</button>
-        <button class="market-facet"        data-facet="investigation" onclick="_setMarketFacet('investigation')" role="tab">Investigations</button>
+        <button class="market-facet"        data-facet="map"           onclick="_setMarketFacet('map')" role="tab" title="Ecosystem map — simulators &amp; workspaces, their reuse and study-pin links; install from any node">Map</button>
+        <button class="market-facet"        data-facet="methods"       onclick="_setMarketFacet('methods')" role="tab" title="Simulators grouped by simulation method (formalism); install from any row">Methods</button>
+        <button class="market-facet"        data-facet="all"           onclick="_setMarketFacet('all')" role="tab" title="All artifacts across the ecosystem — processes, composites, studies &amp; investigations in one list, grouped by type">Artifacts</button>
       </div>
       <div class="market-toolbar">
         <input type="search" class="market-search viv-search" id="market-search"
@@ -1336,14 +1361,11 @@ a.viv-bs-commit:hover { text-decoration: underline; }
         <span class="cols-ctl-slot" data-cols-surface="market" title="Cards columns"></span>
         
         <span class="registry-zoom market-zoom" role="group" aria-label="View density" title="View density">
-          <button class="reg-zoom-btn" data-mkzoom="list" onclick="_setMarketZoom('list')" title="List — dense &amp; sortable" aria-label="List view">
+          <button class="reg-zoom-btn active" data-mkzoom="list" onclick="_setMarketZoom('list')" title="List — dense &amp; sortable" aria-label="List view">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
           </button>
-          <button class="reg-zoom-btn active" data-mkzoom="cards" onclick="_setMarketZoom('cards')" title="Cards — grid with usage" aria-label="Cards view">
+          <button class="reg-zoom-btn" data-mkzoom="cards" onclick="_setMarketZoom('cards')" title="Cards — grid with usage" aria-label="Cards view">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></svg>
-          </button>
-          <button class="reg-zoom-btn" data-mkzoom="detail" onclick="_setMarketZoom('detail')" title="Detail — full-row description, ports, usage" aria-label="Detail view">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="16.5" x2="13" y2="16.5"/></svg>
           </button>
         </span>
       </div>
@@ -1355,6 +1377,18 @@ a.viv-bs-commit:hover { text-decoration: underline; }
           <button class="market-origin-chip"        data-origin="workspace" onclick="_setMarketOrigin('workspace')" title="Defined in this workspace's own package">Workspace</button>
           <button class="market-origin-chip"        data-origin="imported"  onclick="_setMarketOrigin('imported')"  title="From dependency repos installed here">Imported</button>
           <button class="market-origin-chip"        data-origin="available" onclick="_setMarketOrigin('available')" title="From ecosystem repos not installed here — available to install">Available</button>
+        </span>
+      </div>
+      
+      <div class="market-facets-row market-type-row">
+        <span class="facet-label">Type</span>
+        <span class="market-type-filter">
+          <button class="market-type-chip active" data-type="all"           onclick="_setMarketType('all')" title="All artifact types">All</button>
+          <button class="market-type-chip"        data-type="process"       onclick="_setMarketType('process')" title="Processes &amp; Steps">Processes</button>
+          <button class="market-type-chip"        data-type="composite"     onclick="_setMarketType('composite')" title="Composites">Composites</button>
+          <button class="market-type-chip"        data-type="study"         onclick="_setMarketType('study')" title="Studies">Studies</button>
+          <button class="market-type-chip"        data-type="investigation" onclick="_setMarketType('investigation')" title="Investigations">Investigations</button>
+          <button class="market-type-chip"        data-type="plugin"        onclick="_setMarketType('plugin')" title="Workbench plugins">Plugins</button>
         </span>
       </div>
     </div>
@@ -1370,6 +1404,20 @@ a.viv-bs-commit:hover { text-decoration: underline; }
 <!-- ===== PAGE: MODULES (registry entries — processes / steps / emitters / …) ===== -->
 <section id="page-modules" class="page" data-page="modules">
   <div class="page-fill">
+
+    <!-- Focus host: the Process page defaults to the full-list browser below.
+         Selecting an item in the Registry panel adds `registry-focus` (via
+         _showRegistryCard()), which hides the list and shows a SINGLE full card
+         for that item here; a "Back to full registry" control removes the class
+         to return to the list. The empty placeholder below is only ever seen if
+         focus mode is entered with no item selected. -->
+    <div id="registry-focus-host" class="registry-focus-host">
+      <div class="registry-focus-empty muted">
+        <div class="registry-focus-empty-title">Pick a composite or process</div>
+        <p>Open the <strong>Registry</strong> panel in the left rail and click any item to see its full card here.</p>
+        <button type="button" class="btn-link registry-browse-all" onclick="_registryBrowseAll&amp;&amp;_registryBrowseAll()">Or browse the full registry list &#9656;</button>
+      </div>
+    </div>
 
     <div id="registry-status" class="muted" style="margin:0"></div>
 
@@ -1397,9 +1445,6 @@ a.viv-bs-commit:hover { text-decoration: underline; }
           </button>
           <button class="reg-zoom-btn active" data-zoom="grid" onclick="_setRegistryZoom('grid')" title="Cards — grid with usage; adjust columns at left" aria-label="Cards view">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></svg>
-          </button>
-          <button class="reg-zoom-btn" data-zoom="full" onclick="_setRegistryZoom('full')" title="Full — the whole card (config, ports, run)" aria-label="Full card view">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="16.5" x2="13" y2="16.5"/></svg>
           </button>
         </div>
       </div>
@@ -1433,27 +1478,31 @@ a.viv-bs-commit:hover { text-decoration: underline; }
 <!-- ===== PAGE: STUDIES ===== -->
 <section id="page-investigations" class="page" data-page="investigations">
   <div id="iset-explore">
-  <!-- Browse toggle: flip the same search + sort + card grid between the
-       Investigations and the (flat) Studies views. -->
-  <div class="iset-browse-tabs registry-tabs" role="tablist">
-    <button class="iset-browse-tab registry-tab active" data-browse="investigations" role="tab"
-            onclick="_setIsetBrowseTab('investigations')">Investigations <span class="count-badge" id="iset-tab-inv-count"></span></button>
-    <button class="iset-browse-tab registry-tab" data-browse="studies" role="tab"
-            onclick="_setIsetBrowseTab('studies')">Studies <span class="count-badge" id="iset-tab-study-count"></span></button>
-    <span class="iset-hdr-actions" style="margin-left:auto;align-self:center;display:inline-flex;gap:6px">
-      <button class="action-btn iset-hdr-btn" onclick="_openBrowseCreate('investigation')" title="Create a new investigation">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true">
-          <rect x="2.5" y="9" width="6" height="6"/><rect x="16" y="3" width="5.5" height="4"/><rect x="16" y="10" width="5.5" height="4"/><rect x="16" y="17" width="5.5" height="4"/><path d="M8.5 12 16 5"/><path d="M8.5 12h7.5"/><path d="M8.5 12 16 19"/>
-        </svg>+ Investigation</button>
-      <button class="action-btn iset-hdr-btn" onclick="_openBrowseCreate('study')" title="Create a new study">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true">
-          <path d="M9 3h6"/><path d="M10 3v6l-4.3 8.4A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.3-2.6L14 9V3"/><path d="M8 15h8"/>
-        </svg>+ Study</button>
-      <button class="action-btn iset-hdr-btn" onclick="_openAuditReport()" title="Open the reproducibility audit report (L0–L5) — latest, or re-run">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true">
-          <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><rect x="4.5" y="4" width="15" height="17" rx="1.5"/><path d="M8.5 12.5l2 2 4-4.5"/>
-        </svg>Audit Report</button>
-    </span>
+  <!-- Live "Recent runs" panel — ADDITIVE + FAIL-SOFT. Hidden by default; shown
+       only by assets/recent-runs.js when the bundle is hosted as a claude.ai
+       artifact that declares the runner's db (publish --with-runner-db turns it
+       on). Reads the runner's requests/ collection live (READ-ONLY) and updates
+       as visitors queue runs on the runner page. With no db it never appears —
+       ordinary local-server / plain-snapshot behaviour is unchanged. -->
+  <section id="recent-runs-panel" class="panel recent-runs" style="display:none" aria-live="polite">
+    <div class="recent-runs-hd">
+      <h3>Recent runs <span class="count-badge" id="recent-runs-count"></span></h3>
+      <span class="recent-runs-note">Live from the runner — updates as visitors queue runs.</span>
+    </div>
+    <div class="recent-runs-scroll">
+      <table class="recent-runs-table">
+        <thead><tr><th>Run</th><th>Status</th><th>Observables</th><th>Queued</th></tr></thead>
+        <tbody id="recent-runs-body"></tbody>
+      </table>
+    </div>
+  </section>
+  <!-- Investigate is investigations-only now; the Studies list lives on its own
+       "Study" tab. No in-page Investigations/Studies toggle, no Audit Report —
+       just the create actions, right-aligned, for a streamlined top. -->
+  <div class="iset-browse-actions" style="display:flex;align-items:center;gap:6px;margin:0 0 6px">
+    <span style="flex:1"></span>
+    <button class="action-btn iset-hdr-btn iset-hdr-btn-primary" onclick="_openBrowseCreate('investigation')" title="Create a new investigation">+ Investigation</button>
+    <button class="action-btn iset-hdr-btn" onclick="_openBrowseCreate('study')" title="Create a new study">+ Study</button>
   </div>
   <!-- Two-row toolbar (mirrors the Registry/Modules layout): search + column
        control + semantic-zoom buttons on the TOP row; Sort + tip on row 2.
@@ -1468,15 +1517,12 @@ a.viv-bs-commit:hover { text-decoration: underline; }
       <span class="cols-ctl-slot" data-cols-surface="isets" title="Cards columns"></span>
       <span id="iset-zoom-toolbar" style="display:inline-flex;align-items:center">
         
-        <div class="registry-zoom" role="group" aria-label="View density" title="View density">
-          <button class="reg-zoom-btn" data-izoom="table" onclick="_setIsetZoom('table')" title="Table — dense &amp; sortable" aria-label="Table view">
+        <div class="registry-zoom" role="group" aria-label="View" title="View">
+          <button class="reg-zoom-btn active" data-izoom="table" onclick="_setIsetZoom('table')" title="List — dense &amp; sortable" aria-label="List view">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
           </button>
-          <button class="reg-zoom-btn active" data-izoom="cards" onclick="_setIsetZoom('cards')" title="Cards — grid; adjust columns at left" aria-label="Cards view">
+          <button class="reg-zoom-btn" data-izoom="cards" onclick="_setIsetZoom('cards')" title="Cards — grid; adjust columns at left" aria-label="Cards view">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></svg>
-          </button>
-          <button class="reg-zoom-btn" data-izoom="full" onclick="_setIsetZoom('full')" title="Full — the whole card" aria-label="Full card view">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="16.5" x2="13" y2="16.5"/></svg>
           </button>
         </div>
       </span>
@@ -1503,24 +1549,18 @@ a.viv-bs-commit:hover { text-decoration: underline; }
   </div>
 
   <div id="iset-workspace" style="display:none">
-    <div class="inv-header-bar" style="display:flex;align-items:center;flex-wrap:wrap;gap:5px 7px;margin:0 0 10px">
+    
+    
+    <div class="inv-header-bar" style="display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin:0 0 6px;min-width:0;max-width:100%">
+      <button id="ws-back" class="btn-mini inv-hdr-btn" onclick="_showExplore()"
+              title="Back to all investigations" aria-label="Back to Investigations"><span aria-hidden="true">←</span> Back</button>
+      <strong id="ws-title" style="font-size:1.1em;font-weight:700;color:#0f172a;flex:1 1 120px;min-width:0;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></strong>
+      <span id="ws-status" style="flex-shrink:0"></span>
       
-      <span id="ws-title-wrap" style="display:flex;flex-direction:column;justify-content:center;min-width:0;flex:1 1 auto;line-height:1.15">
-        
-        <strong id="ws-title" style="font-size:1.35em;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></strong>
-      </span>
-      <span id="ws-status"></span>
-      <span id="aig-needs-attention-chip" class="aig-na-chip-host"></span>
-      
-      <span class="inv-header-nav" style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;margin-left:auto">
-        <button id="ws-back" class="btn-mini" onclick="_showExplore()"
-                title="Back to all investigations" aria-label="All investigations"><span aria-hidden="true">←</span> Back</button>
-        <button type="button" id="inv-overview-toggle" class="btn-mini" aria-expanded="false"
-                title="Show overview" aria-label="Toggle overview"
-                onclick="window._toggleInvOverview()"><span class="inv-ov-caret" aria-hidden="true">▸</span> Overview</button>
-        <button type="button" id="inv-graph-toggle" class="btn-mini" aria-expanded="true"
-                title="Hide investigation graph" aria-label="Toggle investigation graph"
-                onclick="window._aigToggleInline()"><span class="inv-graph-caret" aria-hidden="true">▾</span> Graph</button>
+      <span class="inv-header-nav" style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
+        <button type="button" id="ws-add-study" class="btn-mini inv-hdr-btn"
+                title="Add a new study to this investigation" aria-label="Add a study to this investigation"
+                onclick="window._openBrowseCreate('study', window._currentIset)"><span aria-hidden="true">+</span> Study</button>
         <span id="ws-actions"></span>
       </span>
     </div>
@@ -1637,6 +1677,10 @@ a.viv-bs-commit:hover { text-decoration: underline; }
          opens the deterministic scan in a popover. The old in-body banner that
          duplicated it here has been removed. -->
 
+    
+    <button type="button" id="inv-intro-collapsed-bar" class="inv-intro-collapsed-bar"
+            onclick="window._toggleInvOverview()" aria-label="Show the investigation details"
+            title="Show the investigation details"><span aria-hidden="true">&#9656;</span> Investigation details</button>
     <div id="investigation-intro" class="inv-intro" style="margin: 0 0 16px 0;">
       <!-- Inquiry brief: the question as headline → verdict answers it as a
            colored status line → thin meta row → one flat level of tabs
@@ -1644,6 +1688,14 @@ a.viv-bs-commit:hover { text-decoration: underline; }
            Built entirely by _renderInvOpening(d) from the investigation data. -->
       <div id="investigation-detail-description" class="inv-brief-host"></div>
     </div>
+    
+    <div id="inv-intro-resize" class="inv-intro-resize" role="separator" aria-orientation="horizontal"
+         tabindex="-1" aria-label="Resize the investigation details (drag up to collapse)"
+         title="Drag to resize the details — drag to the top to collapse"><button type="button" class="bar-expand-btn"
+            aria-pressed="false" title="Expand the details to show the whole tab" aria-label="Expand the investigation details to show the whole current tab"
+            onpointerdown="event.stopPropagation()" onclick="event.stopPropagation(); window._toggleInvIntroExpand&&window._toggleInvIntroExpand()">&#9662;</button><button type="button" class="bar-collapse-btn"
+            title="Collapse the details" aria-label="Collapse the investigation details"
+            onpointerdown="event.stopPropagation()" onclick="event.stopPropagation(); window._toggleInvOverview&&window._toggleInvOverview()">&#9652;</button></div>
     <!-- Decision cockpit: the open expert decisions (executive.decisions_needed)
          surfaced prominently as an actionable card with inline Resolve controls,
          plus the campaign-plan docs and the resolved-decision log. Built by
@@ -1662,19 +1714,13 @@ a.viv-bs-commit:hover { text-decoration: underline; }
     
     <div class="aig-toolbar" role="toolbar" aria-label="Investigation graph controls">
       
-      <span id="aig-dock-ctl" class="aig-dock-ctl aig-tb-group" role="group" aria-label="Investigation graph dock state" style="display:none">
-        <button type="button" data-dock="collapsed" title="Collapse to a slim bar" aria-label="Collapse graph" onclick="window._aigSetDockState('collapsed')">▸</button>
-        <button type="button" data-dock="docked" title="Dock as a small window (drag the toolbar to move, drag a corner to resize)" aria-label="Dock graph" onclick="window._aigSetDockState('docked')">▭</button>
-        <button type="button" title="Back to the investigation graph (exit the study)" aria-label="Back to the investigation graph" onclick="window._aigExitToGraph()">⛶</button>
-      </span>
-      
       <span id="aig-layout-group" class="aig-tb-group" role="group" aria-label="Graph orientation" title="Layout">
         
         <span class="aig-tb-seg">
           <button id="aig-orient-lr" type="button" title="Left → right" aria-label="Left to right"
-                  onclick="window._setGraphOrientation('LR')">⇄</button>
+                  onclick="window._setGraphOrientation('LR')">⇄<span class="aig-tb-blabel">Horiz</span></button>
           <button id="aig-orient-tb" type="button" title="Top → bottom" aria-label="Top to bottom"
-                  onclick="window._setGraphOrientation('TB')">⇅</button>
+                  onclick="window._setGraphOrientation('TB')">⇅<span class="aig-tb-blabel">Vert</span></button>
         </span>
       </span>
       <!-- One unified Zoom slider: from a zoomed-out overview (names-only, small)
@@ -1693,12 +1739,12 @@ a.viv-bs-commit:hover { text-decoration: underline; }
         <button id="aig-fill-btn" type="button" class="aig-tb-btn"
                 title="Fill to screen — fit the whole investigation graph to the view and centre it"
                 aria-label="Fill the investigation graph to the screen"
-                onclick="window._aigFillToScreen&&window._aigFillToScreen()">&#10530;</button>
+                onclick="window._aigFillToScreen&&window._aigFillToScreen()">&#10530;<span class="aig-tb-blabel">Fit</span></button>
       </span>
       <span class="aig-tb-group aig-settings-ctl" style="position:relative" title="Display">
         <button id="aig-settings-btn" type="button" class="aig-tb-btn" aria-haspopup="true" aria-expanded="false"
                 title="Display settings — fine-tune detail, card width, and zoom"
-                aria-label="Display settings" onclick="window._aigToggleSettings(event)">⚙</button>
+                aria-label="Display settings" onclick="window._aigToggleSettings(event)">⚙<span class="aig-tb-blabel">Display</span></button>
         <div id="aig-settings-menu" role="dialog" aria-label="Graph display settings"
              style="display:none;position:absolute;left:0;top:100%;margin-top:6px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,0.14);z-index:70;min-width:236px;padding:12px 14px;text-align:left">
           <div class="aig-settings-row">
@@ -1727,12 +1773,12 @@ a.viv-bs-commit:hover { text-decoration: underline; }
       
       <span class="aig-tb-group dag-legend-wrap" style="position:relative" title="Legend">
         <button id="dag-legend-chip" type="button" class="aig-tb-btn" aria-haspopup="true" aria-expanded="false"
-                aria-label="Legend" title="Legend — node Progress/Verdict markers and edge types">?</button>
+                aria-label="Legend" title="Legend — node Progress/Verdict markers and edge types">?<span class="aig-tb-blabel">Legend</span></button>
         <div id="dag-legend-popover" role="dialog" aria-label="Investigation graph legend" style="display:none;position:absolute;right:0;top:100%;margin-top:6px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,0.14);z-index:70;min-width:240px;max-width:360px;padding:10px 12px;text-align:left"></div>
       </span>
       <span class="aig-tb-group aig-dl-ctl" style="position:relative" title="Export">
         <button id="aig-dl-btn" type="button" class="aig-tb-btn" title="Download the investigation graph as an image (PNG) or PDF"
-                aria-label="Export graph" aria-haspopup="true" aria-expanded="false" onclick="window._aigToggleDownloadMenu(event)">⬇</button>
+                aria-label="Export graph" aria-haspopup="true" aria-expanded="false" onclick="window._aigToggleDownloadMenu(event)">⬇<span class="aig-tb-blabel">Export</span></button>
         <div id="aig-dl-menu" role="menu" style="display:none;position:absolute;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,0.14);z-index:70;min-width:132px;overflow:hidden">
           <button type="button" role="menuitem" onclick="window._aigDownloadMenuPick('png')" style="display:block;width:100%;text-align:left;border:none;background:transparent;padding:7px 12px;cursor:pointer;font-size:0.95em;color:#334155">↓ PNG image</button>
           <button type="button" role="menuitem" onclick="window._aigDownloadMenuPick('pdf')" style="display:block;width:100%;text-align:left;border:none;border-top:1px solid #f1f5f9;background:transparent;padding:7px 12px;cursor:pointer;font-size:0.95em;color:#334155">↓ PDF</button>
@@ -1744,7 +1790,7 @@ a.viv-bs-commit:hover { text-decoration: underline; }
     </div>
     <div id="investigation-dag-shell"
          style="position: relative; border: 1px solid #e2e8f0; border-radius: 6px 6px 0 0; background: #fafafa;
-                overflow: auto; resize: none; height: 460px; min-height: 32px; max-height: 92vh; cursor: grab;
+                overflow: auto; resize: none; height: 560px; min-height: 32px; max-height: 92vh; cursor: grab;
                 touch-action: none;">
       <!-- overflow-y must be hidden (not visible): per CSS spec, when one axis
            is `visible` and the other isn't, `visible` gets promoted to `auto`,
@@ -1757,10 +1803,9 @@ a.viv-bs-commit:hover { text-decoration: underline; }
     
     <div id="aig-resize-bar" role="separator" aria-orientation="horizontal" tabindex="0"
          aria-label="Resize the investigation graph — drag up or down"
-         title="Drag to resize the graph (drag all the way up to collapse)"><span class="aig-resize-grip"></span></div>
-    
-    <div class="aig-dock-grip" data-grip="se" aria-hidden="true"></div>
-    <div class="aig-dock-grip" data-grip="sw" aria-hidden="true"></div>
+         title="Drag to resize the graph (drag all the way up to collapse)"><span class="aig-resize-grip"></span><button type="button" class="bar-collapse-btn"
+            title="Collapse the graph" aria-label="Collapse the investigation graph"
+            onpointerdown="event.stopPropagation()" onclick="event.stopPropagation(); window._aigCollapseInline&&window._aigCollapseInline()">&#9652;</button></div>
     </div><!-- /#investigation-dag-fs -->
 
     <div id="investigation-detail-drawer" style="display:none; position:fixed; top:96px; right:16px; width:360px; max-height:78vh; overflow:auto; background:#fff; border:1px solid #e2e8f0; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.12); padding:14px 16px; z-index:50; font-size:0.92em">
@@ -1793,76 +1838,12 @@ a.viv-bs-commit:hover { text-decoration: underline; }
 <!-- GitHub: in-UI sign-in + (future) org picker. The github-login.js widget
      activates the #viv-gh-chip element on load. No-AI-agent setup path. -->
 <section id="page-github" class="page" data-page="github">
-  <!-- Self-explanatory intro: what the two cards below are for and how the
-       verbs work. Collapsible (native <details>), open by default; the small
-       script at the end of the section remembers the collapsed state. -->
-  <style>
-    .viv-source-help { border:1px solid #e5e9ef; border-radius:12px; background:#f7f9fc;
-      padding:0 16px; margin:0 0 16px; font-size:13px; color:#374151 }
-    .viv-source-help > summary { cursor:pointer; list-style:none; padding:12px 2px;
-      font-weight:650; color:#1f2937; display:flex; align-items:center; gap:8px }
-    .viv-source-help > summary::-webkit-details-marker { display:none }
-    .viv-source-help > summary::before { content:"▸"; color:#93a1b5; transition:transform .15s }
-    .viv-source-help[open] > summary::before { transform:rotate(90deg) }
-    .viv-source-help-body { padding:0 2px 14px }
-    .viv-source-help-body > p { margin:0 0 12px; color:#4b5563 }
-    .viv-help-cols { display:grid; grid-template-columns:1fr 1fr; gap:24px }
-    @media (max-width:720px) { .viv-help-cols { grid-template-columns:1fr } }
-    .viv-help-cols h4 { margin:0 0 6px; font-size:12px; text-transform:uppercase;
-      letter-spacing:.05em; color:#6b7280 }
-    .viv-help-cols ul { margin:0; padding-left:16px }
-    .viv-help-cols li { margin:0 0 6px; line-height:1.5; color:#4b5563 }
-    .viv-help-cols code, .viv-source-help code { background:#eef1f5; border-radius:4px; padding:0 4px; font-size:.92em }
-    :root[data-theme="dark"] .viv-source-help { background:var(--panel-2,#1c2230); border-color:var(--border) }
-    :root[data-theme="dark"] .viv-source-help,
-    :root[data-theme="dark"] .viv-source-help-body > p,
-    :root[data-theme="dark"] .viv-help-cols li { color:var(--text-muted) }
-    :root[data-theme="dark"] .viv-source-help > summary { color:var(--text) }
-    :root[data-theme="dark"] .viv-help-cols code, :root[data-theme="dark"] .viv-source-help code { background:var(--field) }
-  </style>
-  <details id="viv-source-help" class="viv-source-help">
-    <summary>How this page works</summary>
-    <div class="viv-source-help-body">
-      <p>This page controls <strong>where this workspace runs</strong> and how your work <strong>syncs with GitHub</strong> — two separate jobs, one per card below.</p>
-      <div class="viv-help-cols">
-        <div>
-          <h4>Source — where this workspace runs</h4>
-          <ul>
-            <li><strong>Local</strong> is a workspace checked out on this machine; <strong>Cloud</strong> is a build registered on the GovCloud sms-api server.</li>
-            <li>Pick a <strong>Repo / Branch / Commit</strong> (or build), then <strong>Open ↗</strong> to open it in a new tab (instant, non-destructive), or <strong>Use this environment</strong> to re-point <em>this</em> tab to it — that downloads the cloud environment's workspace the first time (a minute or two; cached builds are instant). You don't need to use the cloud environment to view results.</li>
-            <li><strong>Build via sms-api</strong> registers a branch's current HEAD as a new cloud environment. <strong>Run locally</strong> gives you a command to recreate this exact source on your own machine.</li>
-            <li>In the build list, chips flag which build is <strong>in workspace ✓</strong>, on your <strong>workspace commit</strong>, or the <strong>latest</strong>.</li>
-          </ul>
-        </div>
-        <div>
-          <h4>GitHub — sync &amp; collaborate</h4>
-          <ul>
-            <li><strong>Account</strong> — the GitHub identity used to push (your <code>gh</code> session, or a pasted token).</li>
-            <li><strong>Branch &amp; sync</strong> — the workspace's git state: the branch vs its base, uncommitted <strong>Changes</strong> + push state, and any open pull request.</li>
-            <li><strong>Commit + Push</strong> commits every change on the branch and pushes it; <strong>Open PR</strong> starts a pull request from it.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </details>
-  <script>
-    (function () {
-      try {
-        var d = document.getElementById('viv-source-help');
-        if (!d) return;
-        if (localStorage.getItem('viv-source-help-collapsed') === '1') d.open = false;
-        d.addEventListener('toggle', function () {
-          try { localStorage.setItem('viv-source-help-collapsed', d.open ? '0' : '1'); } catch (e) {}
-        });
-      } catch (e) {}
-    })();
-  </script>
-
+  <!-- One unified card, top-to-bottom: Working on → Open & run (branch-source.js)
+       then Share + GitHub status (below). The wrapper owns the card chrome so the
+       two halves read as a single surface, not two stacked boxes. -->
+  <div class="viv-branch-card">
   <div id="viv-branch-source" class="viv-branch-source"></div>
 
-  <!-- Settings-style single panel: three sections (Account, Workspace
-       repository, Actions), each a list of label/value rows. Replaces the
-       three-panel layout — easier to scan, easier to extend. -->
   <div class="panel github-settings">
     <style>
       .github-settings .gh-section { padding:20px 0; border-top:1px solid #eef1f4 }
@@ -1887,85 +1868,141 @@ a.viv-bs-commit:hover { text-decoration: underline; }
       :root[data-theme="dark"] .github-settings .gh-value-hint { color:var(--text-muted) }
       :root[data-theme="dark"] .github-settings select.gh-input,
       :root[data-theme="dark"] .github-settings input.gh-input { border-color:var(--border-2); background:var(--field); color:var(--text) }
+      /* Share row + compact GitHub status line + Advanced disclosure. */
+      .github-settings .gh-share { padding-top:2px }
+      .github-settings .gh-github-head { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:8px }
+      .github-settings .gh-github-head .gh-section-title { margin:0 }
+      .github-settings .gh-status { font-size:13px; color:#475569; display:flex; align-items:center; flex-wrap:wrap }
+      .github-settings .gh-status .gh-stat[hidden] { display:none }
+      .github-settings .gh-status .gh-stat + .gh-stat::before { content:"·"; color:#cbd5e1; margin:0 8px }
+      .github-settings .gh-status .muted { color:#94a3b8 }
+      .github-settings .gh-advanced { margin-top:14px; border-top:1px solid #eef1f4; padding-top:10px }
+      .github-settings .gh-advanced > summary { cursor:pointer; list-style:none; font-size:12px; font-weight:650; color:#64748b; display:inline-flex; align-items:center; gap:6px }
+      .github-settings .gh-advanced > summary::-webkit-details-marker { display:none }
+      .github-settings .gh-advanced > summary::before { content:"▸"; color:#93a1b5; transition:transform .15s }
+      .github-settings .gh-advanced[open] > summary::before { transform:rotate(90deg) }
+      :root[data-theme="dark"] .github-settings .gh-status { color:var(--text-muted) }
+      :root[data-theme="dark"] .github-settings .gh-advanced { border-top-color:var(--border) }
+      .github-settings .viv-gh-manage-btn { margin-left:auto; font-size:12px; padding:4px 12px }
+      .github-settings .viv-gh-signin { margin-top:12px; border-top:1px solid #eef1f4; padding-top:4px }
+      :root[data-theme="dark"] .github-settings .viv-gh-signin { border-top-color:var(--border) }
     </style>
 
-    <h3 class="gh-panel-title" style="margin:0 0 3px;font-size:15px;font-weight:650">GitHub</h3>
-    <div class="gh-panel-lead" style="color:#93a1b5;font-size:12px;margin:0 0 6px">Sync this workspace with GitHub — sign in, commit &amp; push, open a PR.</div>
-
-    <!-- ── Account ──────────────────────────────────────────────── -->
-    <div class="gh-section">
-      <h3 class="gh-section-title">Account</h3>
-
-      <div class="gh-row">
-        <div class="gh-label">Signed in as</div>
-        <div class="gh-value"><div id="viv-gh-chip"
-               class="viv-rail-footer viv-rail-footer-link viv-rail-footer-no-github"
-               data-state="loading"
-               
-               title="Sign in to GitHub from the dashboard"
-               style="cursor:pointer;display:inline-flex">
-            
-              <div class="viv-avatar viv-avatar-rail" aria-hidden="true">+</div>
-              <div class="viv-rail-footer-text">
-                <strong>Connect GitHub</strong>
-                <small>checking…</small>
-              </div>
-            
+    <!-- ── Share — push this branch's work outward. "Publish to web" is appended
+         into #viv-git-actions by branch-source.js, so Commit / PR / Publish sit
+         together in one row. Workstream buttons also inject here. ── -->
+    <div class="gh-section gh-share">
+      <h3 class="gh-section-title">Share</h3>
+      <div class="gh-grouplead">Send your work out — commit it, open a pull request, or publish a shareable copy.</div>
+      <div class="viv-act-list" id="viv-git-actions">
+        <div class="viv-act" id="viv-act-commit">
+          <div class="viv-act-text">
+            <div class="viv-act-name">Commit &amp; push</div>
+            <div class="viv-act-desc">Save every change on this branch and push it to GitHub.</div>
           </div>
-          <div class="gh-value-hint">Uses your <code>gh</code> session, or <a href="#" id="viv-gh-token-toggle">paste a token</a> for browser-based push.
-            <div id="viv-gh-token-box" style="display:none;margin-top:8px">
-              <input id="viv-gh-token-input" class="gh-input" type="password"
-                     placeholder="ghp_… / gho_… / github_pat_…" autocomplete="off"
-                     spellcheck="false" style="width:280px;max-width:100%">
-              <button id="viv-gh-token-submit" class="btn-mini" type="button">Sign in</button>
-              <span id="viv-gh-token-msg" style="margin-left:8px;font-size:0.85em"></span>
+          <button id="btn-commit-push" class="action-btn viv-act-go" onclick="_commitAndPush()" title="Commit all changes on this branch and push it to GitHub">Commit &amp; Push</button>
+        </div>
+        <div class="viv-act" id="viv-act-pr">
+          <div class="viv-act-text">
+            <div class="viv-act-name">Open a pull request</div>
+            <div class="viv-act-desc">Start a pull request from this branch on GitHub, to merge it in.</div>
+          </div>
+          <button id="btn-open-pr" class="action-btn viv-act-go" onclick="_openPRDialog()" title="Open PR for current branch">Open PR ↗</button>
+        </div>
+        <!-- "Publish a shareable site" row (branch-source.js) and any workstream
+             row (walkthrough.js) are appended here at runtime. -->
+      </div>
+    </div>
+
+    <!-- ── GitHub — identity + the branch's git state on one line. Repo / branch /
+         commit are chosen in "Working on" above (no duplicate picker); token
+         sign-in and compose-api are tucked into Advanced. ── -->
+    <div class="gh-section gh-github">
+      <div class="gh-github-head">
+        <h3 class="gh-section-title" style="margin:0">GitHub</h3><div id="viv-gh-chip"
+             class="viv-rail-footer viv-rail-footer-link viv-rail-footer-no-github"
+             data-state="loading"
+             
+             title="Sign in to GitHub from the dashboard"
+             style="cursor:pointer;display:inline-flex">
+          
+            <div class="viv-avatar viv-avatar-rail" aria-hidden="true">+</div>
+            <div class="viv-rail-footer-text">
+              <strong>Connect GitHub</strong>
+              <small>checking…</small>
             </div>
+          
+        </div>
+        <button type="button" id="viv-gh-manage" class="action-btn viv-gh-manage-btn">Manage sign-in</button>
+      </div>
+
+      <div class="gh-status" id="viv-gh-statusline">
+        <span class="gh-stat" id="viv-gh-row-branch"><span id="viv-gh-branch" class="muted">loading…</span></span>
+        <span class="gh-stat" id="viv-gh-row-dirty"><span id="viv-gh-dirty" class="muted">—</span></span>
+        <span class="gh-stat" id="viv-gh-row-pr"><span id="viv-gh-pr" class="muted">—</span></span>
+      </div>
+
+      <!-- Legacy hidden host for any code path that still writes to #viv-git-status. -->
+      <div id="viv-git-status" class="git-status" hidden></div>
+
+      <!-- Sign-in panel: how this workbench authenticates to GitHub. Hidden until
+           "Manage sign-in" (or the identity chip) is clicked. Two working paths,
+           each leading to a real GitHub page: browser OAuth (when an OAuth App is
+           configured on the server) and a personal-access-token. -->
+      <div id="viv-gh-signin" class="viv-gh-signin" hidden>
+        <div class="gh-grouplead" id="viv-gh-signin-lead">How this workbench signs in to GitHub.</div>
+        <div class="viv-act-list">
+          <div class="viv-act" id="viv-gh-act-device">
+            <div class="viv-act-text">
+              <div class="viv-act-name">Sign in with GitHub</div>
+              <div class="viv-act-desc" id="viv-gh-device-desc">Authorize this workbench on github.com — opens a GitHub page with a short code to enter.</div>
+            </div>
+            <button type="button" id="viv-gh-device-btn" class="action-btn viv-act-go">Sign in ↗</button>
+          </div>
+          <div class="viv-act" id="viv-gh-act-token">
+            <div class="viv-act-text">
+              <div class="viv-act-name">Use a personal access token</div>
+              <div class="viv-act-desc">Paste a token for browser-based push —
+                <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=vivarium-workbench" target="_blank" rel="noopener">create one on GitHub ↗</a> (needs the <code>repo</code> scope).</div>
+              <div id="viv-gh-token-box" style="display:none;margin-top:8px">
+                <input id="viv-gh-token-input" class="gh-input" type="password"
+                       placeholder="ghp_… / gho_… / github_pat_…" autocomplete="off"
+                       spellcheck="false" style="width:280px;max-width:100%">
+                <button id="viv-gh-token-submit" class="btn-mini" type="button">Save token</button>
+                <span id="viv-gh-token-msg" style="margin-left:8px;font-size:0.85em"></span>
+              </div>
+            </div>
+            <button type="button" id="viv-gh-token-toggle" class="action-btn viv-act-go">Paste a token</button>
+          </div>
+          <div class="viv-act" id="viv-gh-act-signout" hidden>
+            <div class="viv-act-text">
+              <div class="viv-act-name">Sign out</div>
+              <div class="viv-act-desc">Forget the token this workbench stored. Your <code>gh</code> CLI session is left untouched.</div>
+            </div>
+            <button type="button" id="viv-gh-signout-btn" class="action-btn viv-act-go">Sign out</button>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- ── Branch & sync — the workspace's git state. Repo/branch are CHOSEN in
-         the Source card above (local/remote); this card is about committing,
-         pushing, and PRs, so it shows git STATE, not the repo/branch selectors
-         again (that duplication was the confusing part). ── -->
-    <div class="gh-section">
-      <h3 class="gh-section-title">Branch &amp; sync</h3>
-
-      <div class="gh-row" id="viv-gh-row-branch">
-        <div class="gh-label">Branch</div>
-        <div class="gh-value" id="viv-gh-branch"><span class="muted">loading…</span></div>
-      </div>
-
-      <div class="gh-row" id="viv-gh-row-dirty">
-        <div class="gh-label">Changes</div>
-        <div class="gh-value" id="viv-gh-dirty"><span class="muted">—</span></div>
-      </div>
-
-      <div class="gh-row" id="viv-gh-row-pr">
-        <div class="gh-label">Pull request</div>
-        <div class="gh-value" id="viv-gh-pr"><span class="muted">—</span></div>
-      </div>
-
-      <!-- Legacy hidden host for any code path that still writes to #viv-git-status.
-           The new field-by-field hooks above are the primary surface. -->
-      <div id="viv-git-status" class="git-status" hidden></div>
-    </div>
-
-    <!-- ── Actions ────────────────────────────────────────────────── -->
-    <div class="gh-section">
-      <h3 class="gh-section-title">Actions</h3>
-
-      <div class="gh-row">
-        <div class="gh-label">Sync</div>
-        <div class="gh-value gh-action-row" id="viv-git-actions">
-          <button id="btn-commit-push" class="action-btn" onclick="_commitAndPush()" title="Commit all changes on this branch and push it to GitHub">Commit + Push</button>
-          <button id="btn-open-pr" class="action-btn" onclick="_openPRDialog()" title="Open PR for current branch">Open PR ↗</button>
+      <details class="gh-advanced">
+        <summary>Advanced — compose-api</summary><div class="gh-row" id="viv-compose-row" style="display:none;margin-top:8px">
+          <div class="gh-label">compose-api</div>
+          <div class="gh-value">
+            <button id="viv-compose-chip" class="btn-mini" type="button" data-state="loading">…</button>
+            <div class="gh-value-hint" id="viv-compose-hint"></div>
+          </div>
         </div>
-      </div>
+      </details>
     </div>
   </div>
+  </div>
 </section>
+
+<!-- The SINGLE open study, when the Study tab is placed in PAGE mode (Settings →
+     Tabs). study-panel.js relocates #viv-study-body (the /studies/<name> iframe)
+     into here on load in page mode; in the default dock/window mode this stays
+     empty and neutralized by viv-surface. -->
+<section id="page-study" class="page" data-page="study" aria-label="Study"></section>
 
 <section id="page-studies" class="page" data-page="studies">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
@@ -2289,7 +2326,7 @@ a.viv-bs-commit:hover { text-decoration: underline; }
      chat into #viv-ai; the settings sheet below is what the gear opens (static/ai-login.js).
      Live-only — hidden in the read-only snapshot. -->
 <aside id="viv-ai-panel" class="viv-ai-panel" hidden aria-label="Chat">
-  <div class="vp-resize" id="viv-ai-resize" title="Drag to resize"></div>
+  <div class="vp-resize" id="viv-ai-resize" role="separator" tabindex="0" aria-label="Resize chat panel" title="Drag to resize · double-click to widen"></div>
   <div class="vp-root" id="viv-ai"></div>
   <div id="viv-ai-card" class="vp-settings" hidden>
     <div class="vp-settings-head">
@@ -2331,9 +2368,9 @@ a.viv-bs-commit:hover { text-decoration: underline; }
        and hidden until opened. -->
   <aside id="viv-code-rail" class="viv-code-rail" aria-label="Process code" hidden>
     <div class="viv-code-panel">
-      <div class="viv-code-resize-handle" id="viv-code-resize-handle"
+      <div class="vp-resize" id="viv-code-resize-handle" tabindex="0"
            role="separator" aria-orientation="vertical" aria-label="Resize code panel"
-           title="Drag to resize"></div>
+           title="Drag to resize · double-click to widen"></div>
       <!-- Header doubles as the drag handle; the icon controls mirror the chat panel's
            header (same .vp-head / .vp-icon chrome + identical pop-out / dock / close icons)
            so the two tool panels read as one system. -->
@@ -2392,24 +2429,52 @@ a.viv-bs-commit:hover { text-decoration: underline; }
     </div>
   </aside>
 
-  <!-- Dockable investigation-graph panel. The investigation graph (the
-       #investigation-dag-fs toolbar + shell) is RELOCATED into #viv-graph-body
-       when this panel is open, and moved back inline for the full-page view.
-       Built on VivPanelDock (static/graph-panel.js) exactly like the Chat and
-       Code panels — docks left / right / bottom / top, resizes, pops out. -->
-  <aside id="viv-graph-panel" class="viv-graph-panel" aria-label="Investigation graph" hidden>
-    <div class="viv-graph-panel-inner">
-      <div class="viv-graph-resize-handle" id="viv-graph-resize-handle"
-           role="separator" aria-orientation="vertical" aria-label="Resize graph panel"
-           title="Drag to resize"></div>
-      <!-- No separate panel header: the hosted graph's own toolbar is the single
-           bar, and it carries the dock controls + acts as the drag-to-dock handle. -->
-      <!-- Expand handle: the only thing visible when the panel is collapsed to a
-           thin edge strip (CSS .vp-collapsed). Click it to expand. -->
-      <button type="button" class="viv-graph-expand" title="Expand the investigation graph"
-              aria-label="Expand the investigation graph"
-              onclick="window.GraphPanel&&GraphPanel.expand()">⟩</button>
-      <div class="viv-graph-body" id="viv-graph-body"></div>
+  <!-- Dockable Study-detail panel. Double-clicking a graph node (or a study
+       card / ref link) opens the /studies/<name> route in this panel's iframe —
+       a free-floating, redockable window on VivPanelDock (docks left/right/
+       bottom/top, resizes, pops out), INDEPENDENT of the investigation graph
+       above it. One reusable panel: each open retargets its iframe. -->
+  <aside id="viv-study-panel" class="viv-study-panel" aria-label="Study" hidden>
+    <div class="vp-resize" id="viv-study-resize-handle" tabindex="0"
+         role="separator" aria-orientation="horizontal" aria-label="Resize study panel"
+         title="Drag to resize · double-click to widen"></div>
+    <div class="viv-study-head vp-head" title="Drag to dock left / right / bottom / top">
+      <div class="viv-study-title">
+        <strong id="viv-study-name">Study</strong>
+      </div>
+      <span class="vp-spacer"></span>
+      <button class="vp-icon" type="button" data-act="open-tab" title="Open in a browser tab" aria-label="Open in a browser tab"
+              onclick="window.StudyPanel&&StudyPanel.openTab()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M10 14L21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
+      </button>
+      <button class="vp-icon" type="button" data-act="dock" title="Move or pop out panel" aria-label="Move or pop out panel"
+              onclick="window.StudyPanel&&StudyPanel.dockMenu(this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+      </button>
+      <button class="vp-icon" type="button" title="Close" aria-label="Close study panel"
+              onclick="window.StudyPanel&&StudyPanel.close()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <!-- Collapse strip: shown only when collapsed (CSS .vp-collapsed). Click or
+         drag it to bring the study back (same affordance as the graph panel). -->
+    <button type="button" class="viv-study-expand" title="Expand the study panel"
+            aria-label="Expand the study panel"
+            onclick="window.StudyPanel&&StudyPanel.expand()">Study</button>
+    <!-- The Study tab mirrors Investigate: a LIST of every study (click to open),
+         and the single-study DETAIL (iframe) with a "← Back" to the list. Both
+         the dock panel and the #page-study page host this same body, so the
+         list→detail→back flow is identical in every placement. study-panel.js
+         toggles #viv-study-list vs (#viv-study-back + iframe) on open/close. -->
+    <div class="viv-study-body" id="viv-study-body">
+      <!-- Landing list of all studies (rendered by study-panel.js via the shared
+           Investigate study-table renderer). Shown when no single study is open;
+           a study opens into the iframe, whose own header carries the "← Back". -->
+      <div class="viv-study-list-wrap" id="viv-study-list" style="overflow:auto;height:100%">
+        <div class="viv-loading" style="padding:20px"><span class="viv-loading-spin" aria-hidden="true"></span><span>Loading studies…</span></div>
+      </div>
+      <iframe id="viv-study-frame" class="viv-study-frame" src="" title="Study detail"
+              style="display:none" allowfullscreen allow="fullscreen"></iframe>
     </div>
   </aside>
 
@@ -2421,9 +2486,9 @@ a.viv-bs-commit:hover { text-decoration: underline; }
        default when the workspace has studies; toggled from the rail "Studies" tab. -->
   <aside id="viv-studies-panel" class="viv-studies-panel" aria-label="Studies" hidden>
     <div class="viv-studies-panel-inner">
-      <div class="viv-studies-resize-handle" id="viv-studies-resize-handle"
+      <div class="vp-resize" id="viv-studies-resize-handle" tabindex="0"
            role="separator" aria-orientation="vertical" aria-label="Resize studies panel"
-           title="Drag to resize"></div>
+           title="Drag to resize · double-click to widen"></div>
       <!-- A thin drag-to-dock strip carrying only the move / close controls (no
            "Studies" title banner — the rail tab already names it). The icon
            controls mirror the Code / Chat panel header (.vp-head / .vp-icon). -->
@@ -2444,6 +2509,62 @@ a.viv-bs-commit:hover { text-decoration: underline; }
               aria-label="Expand the studies panel"
               onclick="window.StudiesPanel&&StudiesPanel.expand()">⟩</button>
       <div class="viv-studies-body" id="viv-studies-body"></div>
+    </div>
+  </aside>
+
+  <!-- Processes panel: the dockable registry BROWSER (composites, processes,
+       analyses, visualizations, emitters, tests, types). Clicking a row focuses
+       that item as a full card in the Registry view. Built on VivPanelDock, same
+       shape as the Studies panel. -->
+  <aside id="viv-registry-panel" class="viv-registry-panel" aria-label="Registry" hidden>
+    <div class="viv-registry-panel-inner">
+      <div class="vp-resize" id="viv-registry-resize-handle" tabindex="0"
+           role="separator" aria-orientation="vertical" aria-label="Resize processes panel"
+           title="Drag to resize · double-click to widen"></div>
+      <div class="viv-registry-head vp-head" title="Drag to dock left / right / bottom / top">
+        <span class="vp-spacer"></span>
+        <button class="vp-icon" type="button" data-act="dock" title="Move or pop out panel" aria-label="Move or pop out panel"
+                onclick="window.RegistryPanel&&RegistryPanel.dockMenu(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
+        <button class="vp-icon" type="button" title="Close" aria-label="Close processes panel"
+                onclick="window.RegistryPanel&&RegistryPanel.toggle()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <button type="button" class="viv-registry-expand" title="Expand the registry panel"
+              aria-label="Expand the registry panel"
+              onclick="window.RegistryPanel&&RegistryPanel.expand()">⟩</button>
+      <div class="viv-registry-body" id="viv-registry-body"></div>
+    </div>
+  </aside>
+
+  <!-- Discovery-engine Cycle panel: a live, clickable map of the discovery cycle
+       for the LOADED investigation. Run one cycle (or advance continuously in a
+       sandbox), click a step to see what ran + its result, re-run any step. Built
+       on VivPanelDock, same shape as the Studies panel. Content + wiring live in
+       static/discovery-cycle.js (mounts into #viv-cycle-body). -->
+  <aside id="viv-cycle-panel" class="viv-cycle-panel" aria-label="Discovery cycle" hidden>
+    <div class="viv-cycle-panel-inner">
+      <div class="vp-resize" id="viv-cycle-resize-handle" tabindex="0"
+           role="separator" aria-orientation="vertical" aria-label="Resize discovery cycle panel"
+           title="Drag to resize · double-click to widen"></div>
+      <div class="viv-cycle-head vp-head" title="Drag to dock left / right / bottom / top">
+        <span class="vp-title">Discovery cycle</span>
+        <span class="vp-spacer"></span>
+        <button class="vp-icon" type="button" data-act="dock" title="Move or pop out panel" aria-label="Move or pop out panel"
+                onclick="window.CyclePanel&&CyclePanel.dockMenu(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
+        <button class="vp-icon" type="button" title="Close" aria-label="Close discovery cycle panel"
+                onclick="window.CyclePanel&&CyclePanel.toggle()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <button type="button" class="viv-cycle-expand" title="Expand the discovery cycle panel"
+              aria-label="Expand the discovery cycle panel"
+              onclick="window.CyclePanel&&CyclePanel.expand()">⟩</button>
+      <div class="viv-cycle-body" id="viv-cycle-body"></div>
     </div>
   </aside>
 
@@ -2772,7 +2893,9 @@ Nothing on <code id="pr-base-display-2">main</code> changes until someone presse
      DataSource global that renderers call to fetch narrative data.
      local-server mode (default) fetches from the same-origin /api/* endpoints.
      Hosted mode (sub-projects #2/#3) will set a different config here. -->
-<script>window.__DASH_CONFIG__ = { mode: "snapshot", basePath: "/CRM-FBA/workbench", inputsDownloadBase: "https://github.com/vivarium-collective/CRM-FBA/raw/chore/republish-wb-eb03bb12", provenance: {"repo_slug": "vivarium-collective/CRM-FBA", "repo_url": "https://github.com/vivarium-collective/CRM-FBA", "commit": "641a71d919b81d750d7c1e52fa673e3e542ae853", "commit_url": "https://github.com/vivarium-collective/CRM-FBA/commit/641a71d919b81d750d7c1e52fa673e3e542ae853", "branch": "chore/republish-wb-eb03bb12", "generated_at": "2026-10-24 16:22 UTC"} };</script>
+
+<script>window.__DASH_CONFIG__ = { mode: "snapshot", interactiveUrl: "https://github.com/vivarium-collective/CRM-FBA", basePath: "/CRM-FBA/workbench", inputsDownloadBase: "https://github.com/vivarium-collective/CRM-FBA/raw/shell-host-bundle", provenance: {"repo_slug": "vivarium-collective/CRM-FBA", "repo_url": "https://github.com/vivarium-collective/CRM-FBA", "commit": "092314c95623de3c9de53808f323791b07d47d89", "commit_url": "https://github.com/vivarium-collective/CRM-FBA/commit/092314c95623de3c9de53808f323791b07d47d89", "branch": "shell-host-bundle", "generated_at": "2026-12-14 03:36 UTC"} };</script>
+
 <!-- Derive the global URL prefix from the (possibly publish-injected) config.
      Many renderers prefix workspace-root-absolute links (/studies/, /api/)
      with window.__BASE_PATH__ so they resolve when the read-only bundle is
@@ -2782,14 +2905,14 @@ Nothing on <code id="pr-base-display-2">main</code> changes until someone presse
      SEPARATE tag after the config line publish.py rewrites, so it always reads
      the injected basePath. -->
 <script>window.__BASE_PATH__ = (window.__DASH_CONFIG__ && window.__DASH_CONFIG__.basePath) || "";</script>
-<script src="/CRM-FBA/workbench/assets/data-source.js"></script>
-<script src="/CRM-FBA/workbench/assets/render-helpers.js"></script>
-<script src="/CRM-FBA/workbench/assets/toast.js"></script>
 <script src="/CRM-FBA/workbench/assets/server-reload.js" onerror="/* reload watcher unavailable */"></script>
 <script src="/CRM-FBA/workbench/assets/client.js" onerror="/* live mode unavailable */"></script>
+<!-- recent-runs.js: live "Recent runs" panel on the workspace-home view, fed by
+     the runner's artifact `db`. Loads AFTER data-source.js (its onRecentRuns seam).
+     Fail-soft: self-hides when there is no db / no injected runner-db config. -->
+<script src="/CRM-FBA/workbench/assets/recent-runs.js" onerror="/* recent-runs panel unavailable */"></script>
 <script src="/CRM-FBA/workbench/assets/aig-graph.js" onerror="/* aig-graph unavailable */"></script>
 <script src="/CRM-FBA/workbench/assets/audit.js" onerror="/* audit view unavailable */"></script>
-<script src="/CRM-FBA/workbench/assets/col-resize.js"></script>
 <!-- chat-core.js provides the shared dock math (VivChatCore); panel-dock.js the shared
      dockable-panel engine (VivPanelDock). Both must load BEFORE process-code.js and
      chat.js, which build their panels on them. -->
@@ -2797,8 +2920,6 @@ Nothing on <code id="pr-base-display-2">main</code> changes until someone presse
 <script src="/CRM-FBA/workbench/assets/panel-dock.js" onerror="/* dockable panels unavailable */"></script>
 <script src="/CRM-FBA/workbench/assets/process-code.js" onerror="/* process-code panel unavailable */"></script>
 <script src="/CRM-FBA/workbench/assets/perfetto-open.js" onerror="/* trace action unavailable */"></script>
-<script src="/CRM-FBA/workbench/assets/sim-table.js"></script>
-<script src="/CRM-FBA/workbench/assets/progress-track.js"></script>
 <!-- composite-card.js: the shared composite-card renderer (extracted from
      walkthrough.js, study-spine-reorg Task 6) — MUST load before
      walkthrough.js, which now calls these functions as globals rather than
@@ -2811,19 +2932,33 @@ Nothing on <code id="pr-base-display-2">main</code> changes until someone presse
 <script src="/CRM-FBA/workbench/assets/loom-embed.js" onerror="/* loom-embed unavailable */"></script>
 <script src="/CRM-FBA/workbench/assets/checklist-select.js" onerror="/* checklist-select unavailable */"></script>
 <script src="/CRM-FBA/workbench/assets/walkthrough.js" onerror="/* walkthrough unavailable */"></script>
-<!-- graph-panel.js: the dockable investigation-graph panel (VivPanelDock). Loads
-     AFTER panel-dock.js (the engine) and walkthrough.js (the DAG renderer it hosts). -->
-<script src="/CRM-FBA/workbench/assets/graph-panel.js" onerror="/* graph panel unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/ecosystem-map.js" onerror="/* ecosystem map unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/argument-graph.js" onerror="/* argument graph view unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/discovery-cycle.js" onerror="/* discovery cycle panel unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/tab-freshness.js" onerror="/* tab freshness unavailable */"></script>
+<!-- hub-url.js: pretty, shareable URLs on the published hub — the address bar
+     tracks the open workspace / investigation / study, so copying the URL shares
+     the exact view. No-op off the hub (__DASH_CONFIG__.mode !== "snapshot"). -->
+<script src="/CRM-FBA/workbench/assets/hub-url.js" onerror="/* hub pretty URLs unavailable */"></script>
 <!-- studies-panel.js: the dockable Studies-browser panel (VivPanelDock). Loads
      AFTER panel-dock.js (the engine) and walkthrough.js (which renders the study
      tree it hosts). -->
 <script src="/CRM-FBA/workbench/assets/studies-panel.js" onerror="/* studies panel unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/study-panel.js" onerror="/* study panel unavailable */"></script>
+<!-- registry-panel.js: the dockable "Registry" browser panel (VivPanelDock). Loads
+     AFTER panel-dock.js (engine), composite-card.js + walkthrough.js (the card
+     renderers + _showRegistryCard it drives), and data-source.js. -->
+<script src="/CRM-FBA/workbench/assets/registry-panel.js" onerror="/* registry panel unavailable */"></script>
 <script src="/CRM-FBA/workbench/assets/mobile-nav.js" onerror="/* mobile-nav unavailable */"></script>
 <!-- mobile-panels.js: phone-only bottom bar that launches + switches the dockable
      panels (Studies/Chat/Code/Graph). Loads AFTER the panels it drives. -->
 <script src="/CRM-FBA/workbench/assets/mobile-panels.js" onerror="/* mobile panel switcher unavailable */"></script>
 <script src="/CRM-FBA/workbench/assets/search-palette.js" onerror="/* global search unavailable */"></script>
-<script src="/CRM-FBA/workbench/assets/github-login.js" onerror="/* github-login unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/github-login.js" onerror="/* github-login unavailable */"></script><div id="viv-compose-flow" role="status" aria-live="polite"
+     style="display:none;position:fixed;left:16px;right:16px;bottom:16px;margin-left:auto;z-index:2000;max-width:420px;padding:10px 14px;cursor:pointer;
+            border-radius:8px;background:var(--panel,#fff);color:var(--text,#1a1a1a);border:1px solid var(--border,#d0d0d4);
+            box-shadow:0 6px 24px rgba(0,0,0,0.16);white-space:pre-wrap;font-size:0.85em"></div>
+<script src="/CRM-FBA/workbench/assets/compose-signin.js" onerror="/* compose-api sign-in unavailable */"></script><script src="/CRM-FBA/workbench/assets/compose-build.js" onerror="/* commit and build unavailable */"></script>
 <!-- chat-core.js already loaded above (shared by panel-dock.js + process-code.js). -->
 <script src="/CRM-FBA/workbench/assets/ai-models.js" onerror="/* chat unavailable */"></script>
 <script src="/CRM-FBA/workbench/assets/chat.js" onerror="/* chat unavailable */"></script>
@@ -2832,12 +2967,101 @@ Nothing on <code id="pr-base-display-2">main</code> changes until someone presse
      it used to drive has been repurposed into the investigation switcher
      (investigation-switcher.js). The /api/workspaces endpoints remain available
      for CLI tooling. -->
-<script src="/CRM-FBA/workbench/assets/investigation-switcher.js"></script>
-<script src="/CRM-FBA/workbench/assets/branch-source.js"></script>
 <!-- Encode this tab's workspace materialization state in the favicon + title
      (session-per-tab): ready / ⏳ preparing / ⚠️ failed. -->
-<script src="/CRM-FBA/workbench/assets/session-status.js"></script>
-<script src="/CRM-FBA/workbench/assets/workspace-picker.js"></script>
+<!-- Plugin loader: registers enabled plugins' panels/assets from /api/plugins/manifest. Generic; never edited per-plugin. -->
+<script src="/CRM-FBA/workbench/assets/plugin-loader.js" onerror="/* plugins unavailable */"></script>
+<!-- Rail customize: per-workspace show/hide/reorder of rail entries + EXTENSIONS
+     overflow. Loads AFTER plugin-loader.js so plugin rows exist when overflow is computed. -->
+<script src="/CRM-FBA/workbench/assets/rail-customize.js" onerror="/* rail customize unavailable */"></script>
+<!-- Configurable rail: tab registry → responsive overflow, per-tab placement, and its
+     Settings UI. viv-surface places each tab (registered by the panel modules, which
+     load before it); rail-tabs is the registry, rail-placement the per-tab store. -->
+<script src="/CRM-FBA/workbench/assets/viv-surface.js" onerror="/* viv surface unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/rail-tabs.js" onerror="/* rail tabs unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/rail-surface-bootstrap.js" onerror="/* rail surface bootstrap unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/rail-overflow.js" onerror="/* rail overflow unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/rail-placement.js" onerror="/* rail placement unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/rail-placement-ui.js" onerror="/* rail placement UI unavailable */"></script>
+<!-- Inline expert-feedback for the SPA investigation view: the shared engine
+     (static/study-feedback.js) decorates the investigation brief's tab panels
+     (Overview/Verdict/Background/Narrative/Decisions…) with a hover-corner 💬.
+     Study cards are same-origin iframes whose own study-feedback.js handles
+     their regions and mounts the SAME shared bottom-right button in this top
+     window; localStorage aggregation rolls investigation + study notes into one
+     canonical export. -->
+<script>
+window.__VIVA_FB_CONFIG__ = (function () {
+  function slugify(s) { return (String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48)) || "x"; }
+  function curSlug() { var d = window._currentIsetData; return (d && (d.slug || d.name)) || window._currentIset || window._currentIsetSlug || ""; }
+  function curTitle() { var d = window._currentIsetData; return (d && d.title) || curSlug() || "investigation"; }
+  function panelOf(el) { var p = el.closest && el.closest(".inv-brief-panel"); return (p && p.getAttribute("data-panel")) || "overview"; }
+  function headOf(el) {
+    if (el.classList && el.classList.contains("inv-brief-meta-item")) {
+      var em = el.querySelector("em");
+      if (em && em.textContent.trim()) return em.textContent.trim(); // Question / Hypothesis
+    }
+    // async argument-graph items: narrative claim / verdict claim / decision / gate
+    var it = el.querySelector(".ag-prop,.ag-dc-title,.ag-gate-name,.ag-gate-id");
+    if (it && it.textContent.trim()) return it.textContent.trim();
+    var h = el.querySelector("h1,h2,h3,h4,dt,summary");
+    var t = (h && h.textContent) || "";
+    if (!t && el.id) t = el.id.replace(/-mount$/, "");
+    if (!t) t = (String(el.className || "").split(/\s+/)[0] || "section").replace(/^inv-brief-/, "");
+    return t.replace(/\s+/g, " ").trim();
+  }
+  function localKey(el) {
+    if (el.id) return slugify(el.id.replace(/-mount$/, ""));
+    if (el.hasAttribute && el.hasAttribute("data-index")) return "decision-" + slugify(el.getAttribute("data-index"));
+    return slugify(headOf(el));
+  }
+  function sidOf(el) { return "investigation-" + slugify(curSlug()) + "-" + panelOf(el) + "-" + localKey(el); }
+  function labelOf(el) { var h = headOf(el); return (h ? h.slice(0, 80) : panelOf(el)); }
+  var SUBS = [
+    // static brief blocks
+    ".inv-brief-overview-lede", ".inv-brief-overview-verdict", ".inv-brief-meta-item",
+    ".inv-brief-prose", ".inv-brief-evidence", ".inv-brief-frameworks",
+    // async argument-graph items (filled into the Narrative/Verdict/Plan/Decisions
+    // tabs): each gets its own corner, not one per whole section
+    ".ag-unit",   // narrative claims
+    ".ag-claim",  // verdict claims & evidence
+    ".ag-dcall",  // derived decision items (gaps / divergences / open questions)
+    ".ag-gate",   // synthesis-spine gates (Plan)
+    ".inv-decision",       // authored decision cards
+    "#inv-discovery-mount", // discovery section (whole)
+  ];
+  return {
+    context: "investigation",
+    observeRoot: "#viv-content",
+    meta: { investigation: curSlug },
+    title: function () { return "Feedback on " + curTitle(); },
+    storeId: function () { return "inv." + slugify(curSlug() || "investigation"); },
+    noSave: false,
+    groups: [
+      { id: "overview", name: "Overview" }, { id: "verdict", name: "Verdict" },
+      { id: "background", name: "Background" }, { id: "narrative", name: "Narrative" },
+      { id: "biology", name: "Biology" }, { id: "plan", name: "Plan" },
+      { id: "decisions", name: "Decisions" },
+    ],
+    groupSwitch: function (gid) {
+      try {
+        var btns = document.querySelectorAll(".inv-brief-tab");
+        for (var i = 0; i < btns.length; i++) {
+          if ((btns[i].getAttribute("onclick") || "").indexOf("'" + gid + "'") >= 0 && window._invBriefTab) {
+            window._invBriefTab(btns[i], gid); return;
+          }
+        }
+      } catch (e) {}
+    },
+    regions: SUBS.map(function (sel) {
+      return { scope: ".inv-brief", sel: sel, group: panelOf, sid: sidOf, label: labelOf };
+    }),
+  };
+})();
+</script>
+<script src="/CRM-FBA/workbench/assets/study-feedback.js" onerror="/* inline feedback unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/inline-edit.js" onerror="/* inline edit unavailable */"></script>
+<script src="/CRM-FBA/workbench/assets/capability-dock.js" onerror="/* capability dock unavailable */"></script>
 <script>
 // Initialize drop zones once walkthrough.js is loaded.
 document.addEventListener("DOMContentLoaded", function() {
