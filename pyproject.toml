@@ -7,7 +7,7 @@ name = "crm-dfba"
 version = "0.1.0"
 description = "Consumer Resource Model-constrained dynamic FBA as a process-bigraph process"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "numpy",
     "scipy",
