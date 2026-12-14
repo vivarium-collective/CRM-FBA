@@ -691,6 +691,8 @@
   // bottom}), decide where a drop would land:
   //   {kind:'swap',   otherKey}        — over the CENTER of a panel → swap places
   //   {kind:'insert', side, relKey, after} — over a panel's edge → slot before/after it
+  //   {kind:'tab',    relKey}          — over a panel's title-bar band (its optional `tb`
+  //                                      px, measured down from `top`) → merge as a tab
   //   {kind:'edge',   side}            — over an empty edge band → dock to that side
   //   null                             — the dead middle → no-op
   // Pure + deterministic for unit tests. Panels are stacked vertically on left/
@@ -700,10 +702,22 @@
     for (var i = 0; i < panels.length; i++) {
       var p = panels[i];
       if (x >= p.left && x <= p.right && y >= p.top && y <= p.bottom) {
+        // Title-bar band → tab merge. Checked first so it wins over split/insert;
+        // a panel without a positive `tb` has no tab zone and falls through.
+        if (p.tb > 0 && (y - p.top) <= p.tb) return { kind: 'tab', relKey: p.key };
         var vertical = (p.side === 'left' || p.side === 'right');
-        var span = vertical ? (p.bottom - p.top) : (p.right - p.left);
-        var frac = span > 0 ? (vertical ? (y - p.top) : (x - p.left)) / span : 0.5;
-        if (frac > 0.30 && frac < 0.70) return { kind: 'swap', otherKey: p.key, side: p.side };
+        var pw = p.right - p.left, ph = p.bottom - p.top;
+        var fx = pw > 0 ? (x - p.left) / pw : 0.5;
+        var fy = ph > 0 ? (y - p.top) / ph : 0.5;
+        // Cross-axis edge strips → a NEW LANE (a column beside this panel on a
+        // left/right side, a row above/below it on a top/bottom band). The cross
+        // axis is x for a vertical side, y for a horizontal band.
+        var SPLIT = 0.22;
+        var cross = vertical ? fx : fy;
+        if (cross < SPLIT) return { kind: 'split', side: p.side, relKey: p.key, after: false };
+        if (cross > 1 - SPLIT) return { kind: 'split', side: p.side, relKey: p.key, after: true };
+        // Main axis → stack into this panel's lane, before (first half) or after it.
+        var frac = vertical ? fy : fx;
         return { kind: 'insert', side: p.side, relKey: p.key, after: frac >= 0.5 };
       }
     }
@@ -716,10 +730,12 @@
   function clampDock(dock, size, vw, vh) {
     var n = Math.round(+size) || 0;
     if (dock === 'bottom' || dock === 'top') return Math.max(110, Math.min(n, Math.max(110, Math.floor(vh * 0.7))));
-    var cap = Math.floor(vw * 0.6);                              // never more than 60% of the window...
-    // Allow docked panels to shrink down near the collapse threshold (drag past
-    // COLLAPSE_AT in panel-dock.js to collapse to a strip); min ~80px, max 720.
-    return Math.max(Math.min(80, cap), Math.min(n, Math.min(720, cap)));
+    var cap = Math.floor(vw * 0.88);                            // a docked panel may take up to 88%
+    // of the window, so the panel it sits beside (e.g. the investigation next to a
+    // widened Study window) can be dragged VERY narrow (~12% of the window). Still
+    // clamps to a usable min (~80px; drag past COLLAPSE_AT in panel-dock.js to
+    // collapse to a strip). The old min(720, 60%) cap locked the neighbour at ≥40%.
+    return Math.max(Math.min(80, cap), Math.min(n, cap));
   }
 
   var api = {

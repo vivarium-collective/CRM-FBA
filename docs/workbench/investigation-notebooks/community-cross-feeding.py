@@ -4,7 +4,7 @@
 Run from anywhere with the workspace's virtualenv, e.g.:
     .venv/bin/python community-cross-feeding.py
 
-Figures are written to:  docs/workbench/investigation-notebooks/figures
+Figures are written to:  reports/notebooks/figures
 Set RERUN = False (below) to render the committed runs.db without re-simulating.
 """
 import os as _os
@@ -70,8 +70,8 @@ if _env and Path(_env).is_dir():
     REPO = Path(_env)
 if REPO is None:
     REPO = _find_repo_root(Path.cwd().resolve())
-if REPO is None and Path('/Users/eranagmon/code/CRM_FBA--republish2').is_dir():
-    REPO = Path('/Users/eranagmon/code/CRM_FBA--republish2')
+if REPO is None and Path('/Users/eranagmon/code/CRM-FBA--shell-host-bundle').is_dir():
+    REPO = Path('/Users/eranagmon/code/CRM-FBA--shell-host-bundle')
 if REPO is None:
     REPO = Path.cwd()
 sys.path.insert(0, str(REPO))
@@ -315,7 +315,7 @@ else:
 # **community_cross_feeding**
 
 def _save_viz(study, slug, html):
-    d = REPO / 'docs/workbench/investigation-notebooks/figures' / study
+    d = REPO / 'reports/notebooks/figures' / study
     d.mkdir(parents=True, exist_ok=True)
     out = d / (slug + '.html')
     out.write_text(html, encoding='utf-8')

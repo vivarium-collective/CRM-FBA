@@ -56,164 +56,28 @@
   }
   window._compositeBadge = _compositeBadge;
 
-  // contract-audit badge + panel (Phase 4B). Renders the 4A `contract_audit`.
-  // Pure string helpers; empty string when there is no contract_audit (emitters,
-  // pre-4A snapshots). All dynamic text goes through window._esc.
-  function _contractBadge(ca) {
-    if (!ca || !ca.status) return '';
-    var esc = _esc;
-    var map = {
-      pass:         { cls: 'contract-pass',       glyph: '✓', label: 'contract' },
-      fail:         { cls: 'contract-fail',       glyph: '✗', label: 'contract' },
-      incomplete:   { cls: 'contract-incomplete', glyph: '◐', label: 'contract' },
-      'not-declared': { cls: 'contract-none',     glyph: '—', label: 'no contract' },
-      unavailable:  { cls: 'contract-none',       glyph: '—', label: 'contract n/a' },
-      error:        { cls: 'contract-none',       glyph: '—', label: 'contract' }
-    };
-    var m = map[ca.status] || map.error;
-    var n = (ca.findings || []).filter(function (f) { return f && f.severity === 'error'; }).length;
-    var count = (ca.status === 'fail' && n) ? ' (' + n + ')' : '';
-    var title = 'Contract audit: ' + esc(ca.status) +
-      (typeof ca.grade === 'number' ? ' · ' + Math.round(ca.grade * 100) + '% declared' : '');
-    return '<span class="contract-badge ' + m.cls + '" title="' + title + '">' +
-      m.glyph + ' ' + esc(m.label) + count + '</span>';
-  }
-
-  function _contractPanelBody(ca) {
-    if (!ca || !ca.status) return '';
-    var esc = _esc;
-    var rows = [];
-    rows.push('<div class="contract-status-line">Status: <b>' + esc(ca.status) + '</b>' +
-      (typeof ca.grade === 'number' ? ' · completeness ' + Math.round(ca.grade * 100) + '%' : '') + '</div>');
-    // Explain the grade: typed ports (75%) + declared predicate conditions (25%),
-    // with the concrete pieces still missing. Mirrors the composite panel.
-    var c = ca.completeness;
-    if (c) {
-      rows.push('<div class="contract-sub muted">completeness = typed ports (75%) + declared predicate conditions (25%)</div>');
-      var parts = [];
-      if (typeof c.ports_total === 'number') {
-        var ok = c.ports_total && c.ports_typed === c.ports_total;
-        parts.push('<span class="cmpl-part ' + (ok ? 'is-ok' : 'is-gap') + '">ports ' +
-          c.ports_typed + '/' + c.ports_total + ' typed</span>');
-      }
-      parts.push('<span class="cmpl-part ' + (c.has_predicates ? 'is-ok' : 'is-gap') + '">predicates ' +
-        (c.n_predicates || 0) + '</span>');
-      rows.push('<div class="contract-cmpl">' + parts.join(' · ') + '</div>');
-      if ((c.missing || []).length) {
-        rows.push('<div class="contract-cmpl-missing">to reach 100%: ' +
-          c.missing.map(function (m) { return esc(m); }).join('; ') + '</div>');
-      }
-    }
-    function portRows(side, ports) {
-      var ks = Object.keys(ports || {});
-      if (!ks.length) return '';
-      return '<div class="contract-ports"><div class="contract-sub">' + esc(side) + '</div>' +
-        ks.map(function (p) {
-          var s = ports[p] || {}; var b = [];
-          if (s._min != null || s._max != null) b.push('[' + esc(s._min == null ? '' : s._min) + ', ' + esc(s._max == null ? '' : s._max) + ']');
-          if (s._units) b.push(esc(s._units));
-          return '<div class="contract-port"><code>' + esc(p) + '</code> ' + esc(s._type || '') + ' ' + b.join(' ') + '</div>';
-        }).join('') + '</div>';
-    }
-    if (ca.ports) { rows.push(portRows('inputs', ca.ports.inputs)); rows.push(portRows('outputs', ca.ports.outputs)); }
-    if ((ca.conditions || []).length) {
-      rows.push('<div class="contract-conditions"><div class="contract-sub">conditions</div>' +
-        ca.conditions.map(function (c) {
-          return '<div class="contract-cond"><b>' + esc(c.kind) + '</b> ' + esc(c.name || '') +
-            ': <code>' + esc(c.expr || '') + '</code></div>';
-        }).join('') + '</div>');
-    }
-    // Drop the library's own "completeness grade" info finding — the breakdown
-    // above already shows it, more usefully.
-    var findings = (ca.findings || []).filter(function (f) { return f.code !== 'completeness'; });
-    if (findings.length) {
-      rows.push('<div class="contract-findings"><div class="contract-sub">findings</div>' +
-        findings.map(function (f) {
-          return '<div class="contract-finding is-' + esc(f.severity) + '">' +
-            esc(f.severity) + ' <code>' + esc(f.code) + '</code> ' + esc(f.where || '') + ' — ' + esc(f.message || '') + '</div>';
-        }).join('') + '</div>');
-    }
-    return rows.filter(Boolean).join('');
-  }
-
-  // Render the REAL composite audit (from /api/composite-contract-audit):
-  // overall status, the Phase-2 wiring findings, then a per-process roll-up.
-  // Shape: {status, grade, n_processes, processes:[{name,status,grade,findings}],
-  //         wiring:{status, findings:[{severity,code,where,message}]}, notice?}.
+  // Composite WIRING audit panel. Renders /api/composite-contract-audit:
+  // {status, n_processes, wiring:{status, findings:[{severity,code,where,message}]}, notice?}.
   function _compositeContractPanelBody(a) {
     if (!a || !a.status) return '<div class="contract-status-line muted">No audit data.</div>';
     var esc = _esc;
-    function findingRows(fs) {
-      return (fs || []).map(function (f) {
-        return '<div class="contract-finding is-' + esc(f.severity) + '">' +
-          esc(f.severity) + ' <code>' + esc(f.code || '') + '</code> ' +
-          esc(f.where || '') + ' — ' + esc(f.message || '') + '</div>';
-      }).join('');
-    }
-    // Per-process completeness is 75% typed ports + 25% declared predicates;
-    // render it as that arithmetic so the grade is self-explaining, and drop the
-    // library's own "completeness grade" info finding (we show it better here).
-    function completenessLine(c) {
-      if (!c) return '';
-      var parts = [];
-      if (typeof c.ports_total === 'number') {
-        var ok = c.ports_total && c.ports_typed === c.ports_total;
-        parts.push('<span class="cmpl-part ' + (ok ? 'is-ok' : 'is-gap') + '">ports ' +
-          c.ports_typed + '/' + c.ports_total + ' typed</span>');
-      }
-      parts.push('<span class="cmpl-part ' + (c.has_predicates ? 'is-ok' : 'is-gap') + '">predicates ' +
-        (c.n_predicates || 0) + '</span>');
-      var line = '<div class="contract-cmpl">' + parts.join(' · ') + '</div>';
-      if ((c.missing || []).length) {
-        line += '<div class="contract-cmpl-missing">to reach 100%: ' +
-          c.missing.map(function (m) { return esc(m); }).join('; ') + '</div>';
-      }
-      return line;
-    }
-    function nonCompletenessFindings(fs) {
-      return (fs || []).filter(function (f) { return f.code !== 'completeness'; });
-    }
-    var rows = [];
-    rows.push('<div class="contract-status-line">Status: <b>' + esc(a.status) + '</b>' +
-      (typeof a.grade === 'number' ? ' · completeness ' + Math.round(a.grade * 100) + '%' : '') +
-      (typeof a.n_processes === 'number' ? ' · ' + a.n_processes + ' process' + (a.n_processes === 1 ? '' : 'es') : '') +
-      '</div>');
-    rows.push('<div class="contract-sub muted">completeness = typed ports (75%) + declared predicate conditions (25%)</div>');
-    if (a.notice) rows.push('<div class="contract-sub muted">' + esc(a.notice) + '</div>');
-    // Composite-level "to improve" — the concrete, deduplicated actions.
-    if ((a.improve || []).length) {
-      rows.push('<div class="contract-improve"><div class="contract-sub">to improve</div>' +
-        a.improve.map(function (it) {
-          return '<div class="contract-improve-item">▸ ' + esc(it.action) +
-            ' <span class="muted">(' + it.n_processes + ' process' + (it.n_processes === 1 ? '' : 'es') + ')</span></div>';
-        }).join('') + '</div>');
-    }
-    // Phase 2 — wiring / interface
     var w = a.wiring || {};
     var wf = w.findings || [];
-    rows.push('<div class="contract-ports"><div class="contract-sub">wiring: <b>' +
-      esc(w.status || 'n/a') + '</b></div>' +
-      (wf.length ? findingRows(wf)
-                 : '<div class="contract-port muted">all shared stores type-consistent</div>') +
+    var rows = [];
+    rows.push('<div class="contract-status-line">Wiring: <b>' + esc(a.status) + '</b>' +
+      (typeof a.n_processes === 'number' ? ' · ' + a.n_processes + ' process' + (a.n_processes === 1 ? '' : 'es') : '') +
       '</div>');
-    // Phase 1 — per-process roll-up
-    if ((a.processes || []).length) {
-      rows.push('<div class="contract-findings"><div class="contract-sub">processes</div>' +
-        a.processes.map(function (p) {
-          var extra = nonCompletenessFindings(p.findings);
-          return '<div class="contract-proc is-' + esc(p.status) + '">' +
-            '<code>' + esc(p.name) + '</code> <b>' + esc(p.status) + '</b>' +
-            (typeof p.grade === 'number' ? ' · ' + Math.round(p.grade * 100) + '%' : '') +
-            completenessLine(p.completeness) +
-            (extra.length ? findingRows(extra) : '') +
-            '</div>';
-        }).join('') + '</div>');
-    }
-    return rows.filter(Boolean).join('');
+    if (a.notice) rows.push('<div class="contract-sub muted">' + esc(a.notice) + '</div>');
+    rows.push('<div class="contract-findings"><div class="contract-sub">findings</div>' +
+      (wf.length ? wf.map(function (f) {
+        return '<div class="contract-finding is-' + esc(f.severity) + '">' +
+          esc(f.severity) + ' <code>' + esc(f.code || '') + '</code> ' +
+          esc(f.where || '') + ' \u2014 ' + esc(f.message || '') + '</div>';
+      }).join('') : '<div class="contract-finding muted">all shared stores type-consistent</div>') +
+      '</div>');
+    return rows.join('');
   }
 
-  window._contractBadge = _contractBadge;
-  window._contractPanelBody = _contractPanelBody;
   window._compositeContractPanelBody = _compositeContractPanelBody;
 
   // TIER of a figure composite — draft interface / executable compilation / live
@@ -410,14 +274,12 @@
   }
   window._compositeJsonBtn = _compositeJsonBtn;
 
-  // "§ Contract" — reveal the contract-audit panel (status/ports/conditions/
-  // findings) in a hidden inline view, toggled from the header exactly like the
-  // JSON button. Replaces the always-open accordion section. Rendered only when
-  // the card carries a contract_audit; the small header badge still shows the
-  // status at a glance. Inert where _toggleCompositeContract isn't defined.
+  // "§ Wiring" — reveal the composite wiring-audit panel (status + findings)
+  // in a hidden inline view, toggled from the header exactly like the JSON
+  // button. Inert where _toggleCompositeContract isn't defined.
   function _compositeContractBtn() {
-    return '<button class="pcard-json-btn pcard-contract-btn" type="button" title="View this composite\'s contract audit" ' +
-      'onclick="event.stopPropagation();_toggleCompositeContract(this)">§ Contract</button>';
+    return '<button class="pcard-json-btn pcard-contract-btn" type="button" title="View this composite\'s wiring audit" ' +
+      'onclick="event.stopPropagation();_toggleCompositeContract(this)">§ Wiring</button>';
   }
   window._compositeContractBtn = _compositeContractBtn;
 
@@ -434,17 +296,6 @@
       'onclick="event.stopPropagation();window.ProcessCode&&ProcessCode.open(\'' + _esc(address) + '\')">&lt;/&gt; Code</button>';
   }
   window._processCodeBtn = _processCodeBtn;
-
-  // "§ Contract" — reveal the process's contract-audit panel from the header,
-  // exactly like the composite card's § Contract button, replacing the always-
-  // open CONTRACT accordion section. The per-process audit is already inline on
-  // the card (p.contract_audit), so the toggle just shows a pre-rendered panel —
-  // no fetch. Inert where _toggleProcessContract isn't defined.
-  function _processContractBtn() {
-    return '<button class="pcard-json-btn pcard-contract-btn" type="button" title="View this process\'s contract audit" ' +
-      'onclick="event.stopPropagation();_toggleProcessContract(this)">§ Contract</button>';
-  }
-  window._processContractBtn = _processContractBtn;
 
   // "🔗 Share" — copy a shareable link to this composite's interactive
   // bigraph view. The onclick references _shareCompositeFromHeader
@@ -1080,22 +931,15 @@
           tags.map(function (t) { return '<span style="font-size:10px;color:#6d28d9;background:#f5f3ff;border:1px solid #e9d5ff;border-radius:4px;padding:1px 6px">' + _esc(t) + '</span>'; }).join('') +
         '</div>' : '';
     var actions = '<div class="reg-card-actions" style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap">' +
-      '<button type="button" onclick="event.stopPropagation();_enterMaxcardMode(\'' + idA + '\',\'composite\')" ' +
-        'title="Open maximized with the interactive bigraph (Explore) pinned at the top" ' +
-        'style="height:26px;padding:0 11px;font-size:12px;font-weight:600;background:#2563eb;color:#fff;border:1px solid #2563eb;border-radius:5px;cursor:pointer">🔍 Explore</button>' +
-      '<button type="button" onclick="event.stopPropagation();_cardPopout(this,\'' + idA + '\',\'composite\')" ' +
-        'title="Pop out into its own window" ' +
-        'style="height:26px;padding:0 9px;font-size:12px;background:#fff;color:#374151;border:1px solid #d1d5db;border-radius:5px;cursor:pointer">⧉ Pop out</button>' +
-      '<button type="button" onclick="event.stopPropagation();_setRegistryZoom(\'full\')" ' +
-        'title="Open the full card (Configure · Inputs · Run)" ' +
-        'style="height:26px;padding:0 9px;font-size:12px;background:#fff;color:#374151;border:1px solid #d1d5db;border-radius:5px;cursor:pointer">Full card</button>' +
+      '<button type="button" class="reg-explore-btn" onclick="event.stopPropagation();_showRegistryCard(\'' + idA + '\',\'composite\')" ' +
+        'title="Open the full card in the Process view">🔍 Explore</button>' +
       '<button type="button" onclick="event.stopPropagation();_openCompositeCode(\'' + idA + '\')" ' +
         'title="View / edit this composite\'s source (spec YAML or its generator)" ' +
         'style="height:26px;padding:0 9px;font-size:12px;background:#fff;color:#374151;border:1px solid #d1d5db;border-radius:5px;cursor:pointer">&lt;/&gt; Code</button>' +
     '</div>';
     return '<div class="registry-card' + selCls + '" data-address="' + idA + '" data-kind="composite"' + _nprocAttr(c) +
-        ' onclick="_selectRegistryEntry(\'' + idA + '\')" ondblclick="_enterMaxcardMode(\'' + idA + '\',\'composite\')"' +
-        ' title="Double-click to Explore (maximized bigraph)">' +
+        ' onclick="_selectRegistryEntry(\'' + idA + '\')" ondblclick="_showRegistryCard(\'' + idA + '\',\'composite\')"' +
+        ' title="Double-click to Explore (open the full card)">' +
       '<div class="reg-card-row">' +
         '<div class="reg-card-main">' +
           '<div class="reg-card-head"><strong class="reg-card-name">' + _esc(c.name) + '</strong></div>' +
@@ -1128,12 +972,25 @@
   window._openCompositeCode = _openCompositeCode;
 
   // --- Run-target badge -----------------------------------------------------
-  // Show whether a composite ▶ Run will execute Local or on the Cloud (GovCloud)
+  // Show whether a composite ▶ Run will execute Local or on the remote (Cloud)
   // deployment. This is resolve_run_target(workspace) — per WORKSPACE, not per card,
   // and NOT the same as the Local/Cloud *scope* selector (which binds the source).
   // That distinction is exactly what confuses: scope can say "remote" while a Run
   // still executes locally. One preflight fetch per composites render fills every
   // card's badge.
+  //
+  // The backend's own words for a Run against the selected build come from the
+  // preflight's optional `tip` (a template: `{build}` → the build id, `{commit}`
+  // → " (<short sha>)" or ""), so the core names no backend (docs/backend-adapters.md
+  // §2.5, step P3 F4b). No `tip` → the neutral core text.
+  function _selectedBuildTip(pf, b) {
+    var commit = b.commit ? ' (' + String(b.commit).slice(0, 7) + ')' : '';
+    if (pf && typeof pf.tip === 'string' && pf.tip) {
+      return pf.tip.split('{build}').join(String(b.simulator_id)).split('{commit}').join(commit);
+    }
+    return '▶ Run dispatches to the remote backend against build #' + b.simulator_id + commit +
+      '. It runs the build’s committed code — local edits not in that build won’t apply.';
+  }
   function _computeRunTarget(pf) {
     // The Environment scope (dynamic run-target) wins when Cloud is active — a Run
     // then dispatches to the selected build. Otherwise the badge reflects the
@@ -1146,10 +1003,7 @@
         // Green/cloud styling separates the ready-to-dispatch state from the
         // amber "no build" blocker and the grey Local state.
         if (b) return { label: '▶ Run → ☁ Cloud · build #' + b.simulator_id, bg: '#e7f6ec', fg: '#1a7f4b',
-          tip: '▶ Run dispatches to the Cloud (GovCloud) against build #' + b.simulator_id +
-               (b.commit ? ' (' + String(b.commit).slice(0, 7) + ')' : '') +
-               '. It runs the build’s committed code — local edits not in that build won’t apply. ' +
-               'The dispatch itself takes ~15-25s (sms-api registers the run over the SSM tunnel); the card tracks it robustly once it lands.' };
+          tip: _selectedBuildTip(pf, b) };
         return { label: '☁ Cloud · no build ⚠', bg: '#fdf0e3', fg: '#a15c12',
           tip: 'Cloud is active but no build is selected — a Run is blocked. Pick or build one, or switch to Local.' };
       }
@@ -1157,8 +1011,20 @@
     var known = !!(pf && pf.target);
     var cloud = known && pf.target === 'deployment';
     if (!known) return { label: 'Runs: —', bg: '#eef1f4', fg: '#8a97a4', tip: 'Could not determine where a Run will execute.' };
-    if (cloud) return { label: 'Runs: Cloud', bg: '#e6f0fb', fg: '#1e5fa4',
-      tip: pf.message || 'This workspace runs on the Cloud (GovCloud) deployment — ▶ Run dispatches remotely.' };
+    // Non-blocking notes (e.g. a viva-core `id:` environment with uncommitted changes:
+    // the run uses its prebuilt image, so local edits won't apply) — an ⓘ on the
+    // label and the note in the tooltip; the badge keeps its ready (blue) styling.
+    var notes = (pf.warnings && pf.warnings.length) ? pf.warnings : null;
+    // Not ready (`ok: false`, e.g. compose-api lists no such environment, or cannot be
+    // asked): the card would refuse a Run with the same reason, so say so up front in the
+    // amber of the "no build" state. The badge itself blocks nothing. A published bundle
+    // has no preflight (`pf` null), so it never reaches here.
+    if (cloud && pf.ok === false) return { label: 'Runs: Cloud · not ready ⚠', bg: '#fdf0e3', fg: '#a15c12',
+      tip: 'A Cloud Run would be refused: ' +
+        String(pf.message || pf.error || pf.reason || 'the deployment is not ready').replace(/\.?$/, '.') };
+    if (cloud) return { label: 'Runs: Cloud' + (notes ? ' ⓘ' : ''), bg: '#e6f0fb', fg: '#1e5fa4',
+      tip: (pf.message || 'This workspace runs on a remote backend — ▶ Run dispatches remotely.') +
+        (notes ? ' Note (does not block a Run): ' + notes.join('; ') + '.' : '') };
     return { label: 'Runs: Local', bg: '#eef1f4', fg: '#667085',
       tip: (pf.message || 'This workspace runs locally.') +
         ' Switch the Environment scope to Cloud (with a build selected) to dispatch a Run remotely instead.' };
@@ -1168,6 +1034,15 @@
   // Local↔Cloud in place, so you switch where a Run executes without leaving the
   // card for the Source panel's toggle. Snapshot/static mode (no VivEnv) leaves
   // the badge as a passive label.
+  // A Run would go to compose-api unsigned (compose-api allows anonymous runs, so the badge itself stays "Runs:
+  // Cloud"): offer the person's sign-in right beside the badge, where they look, rather than only on the Source page.
+  // `signed_in` is the preflight's (remote_run_compose.dispatch_preflight); the flow is static/compose-signin.js's, and
+  // it is offered only where that flow says a sign-in here would sign the calls in (ComposeSignin.available()).
+  function _signInOffered(pf) {
+    return !!(pf && pf.target === 'deployment' && pf.signed_in === false &&
+              window.ComposeSignin && typeof window.ComposeSignin.start === 'function' &&
+              window.ComposeSignin.available());
+  }
   function _runTargetClickable() {
     return !!(window.VivEnv && typeof window.VivEnv.setScope === 'function');
   }
@@ -1175,15 +1050,25 @@
     var badges = document.querySelectorAll('.pcard-runtarget[data-role="runtarget"]');
     if (!badges.length) return;
     if (pf !== undefined) window._lastRunTargetPreflight = pf;  // cache for scope-change re-apply
-    var t = _computeRunTarget(pf !== undefined ? pf : window._lastRunTargetPreflight);
+    var shared = pf !== undefined ? pf : window._lastRunTargetPreflight;
     var clickable = _runTargetClickable();
     badges.forEach(function (b) {
+      // A card's own answer (compose-api would refuse a class this composite names) replaces the workspace's.
+      var own = (window._compositePreflight || {})[b.getAttribute('data-composite')];
+      var t = _computeRunTarget(own || shared);
       b.textContent = t.label;
       b.title = t.tip + (clickable ? ' — click to switch Local ⇄ Cloud.' : '');
       b.style.background = t.bg; b.style.color = t.fg;
       b.style.cursor = clickable ? 'pointer' : '';
       b.setAttribute('data-clickable', clickable ? '1' : '0');
     });
+    var offer = _signInOffered(pf !== undefined ? pf : window._lastRunTargetPreflight);
+    document.querySelectorAll('.pcard-signin[data-role="signin"]').forEach(function (a) {
+      a.style.display = offer ? 'inline-block' : 'none';
+    });
+    // "Commit and build" (static/compose-build.js) reads the same preflight: its `build` and the version
+    // built from HEAD (`environment_version`).
+    if (window.ComposeBuild) window.ComposeBuild.apply(pf !== undefined ? pf : window._lastRunTargetPreflight);
   }
   window._applyRunTargetBadges = _applyRunTargetBadges;
   // Re-reflect the badge live when the Environment scope / selected build changes
@@ -1192,16 +1077,47 @@
   // One delegated handler for the clickable chip: flip scope to the OTHER target.
   // Registered once; badges are re-created per render, so delegation (not per-badge
   // listeners) avoids duplicates/leaks. viv:envchange then re-applies every badge.
-  document.addEventListener('click', function (ev) {
+  function _onRunTargetClick(ev) {
+    var signIn = ev.target && ev.target.closest && ev.target.closest('.pcard-signin[data-role="signin"]');
+    if (signIn) {
+      ev.preventDefault(); ev.stopPropagation();
+      if (window.ComposeSignin) window.ComposeSignin.start('auto');
+      return;
+    }
     var chip = ev.target && ev.target.closest && ev.target.closest('.pcard-runtarget[data-role="runtarget"]');
     if (!chip || chip.getAttribute('data-clickable') !== '1') return;
     if (!_runTargetClickable()) return;
     ev.preventDefault(); ev.stopPropagation();
     try { window.VivEnv.setScope(window.VivEnv.isCloud() ? 'local' : 'remote'); }
     catch (e) { /* VivEnv gone → no-op */ }
-  });
+  }
+  document.addEventListener('click', _onRunTargetClick);
 
+  // Where a Run goes is per workspace, but whether compose-api will take THIS composite's classes is per composite:
+  // for an inferred environment and a signed-in caller, ask once per composite and let the card say it up front.
+  window._compositePreflight = window._compositePreflight || {};
+  function _checkCompositeRunTargets(pf, BP) {
+    if (!pf || pf.ok !== true || pf.reason !== 'inferred' || pf.signed_in !== true) return;
+    document.querySelectorAll('.pcard-runtarget[data-role="runtarget"][data-composite]').forEach(function (b) {
+      var id = b.getAttribute('data-composite');
+      var asked = window._compositePreflightAsked || (window._compositePreflightAsked = {});
+      if (!id || (asked[id] && Date.now() - asked[id] < 60000)) return;   // the server keeps its answer as long
+      asked[id] = Date.now();
+      fetch(BP + '/api/remote-dispatch-preflight?composite=' + encodeURIComponent(id))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
+        .then(function (own) {
+          // Only this composite's refusal replaces the workspace answer: any other ok:false body (compose-api briefly
+          // unreachable) is the workspace's, already on the badge, and must not stick to the card.
+          var refused = !!(own && own.ok === false && own.reason === 'not-in-environment' && own.composite === id);
+          if (refused) window._compositePreflight[id] = own; else delete window._compositePreflight[id];
+          _applyRunTargetBadges();
+        });
+    });
+  }
   var _runTargetScheduled = false;
+  // Re-fetch the preflight and re-apply every badge (compose-signin.js calls it once a sign-in finishes).
+  window._refreshRunTargetBadges = function () { window._compositePreflight = {}; window._compositePreflightAsked = {}; _scheduleRunTargetBadges(); };
   function _scheduleRunTargetBadges() {
     if (_runTargetScheduled) return;   // debounce: one fetch per render batch, not per card
     _runTargetScheduled = true;
@@ -1211,7 +1127,7 @@
       fetch(BP + '/api/remote-dispatch-preflight')
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; })
-        .then(_applyRunTargetBadges);
+        .then(function (pf) { _applyRunTargetBadges(pf); _checkCompositeRunTargets(pf, BP); });
     }, 0);
   }
 
@@ -1271,9 +1187,12 @@
             // "workspace" tag were removed as redundant/obvious here; the process count
             // now sits next to the param count in the meta line below.
             '<span class="loom-name">' + _esc(c.name) + '</span>' + roPill +
-            '<span class="pcard-runtarget" data-role="runtarget" title="checking where a Run will execute…" ' +
+            '<span class="pcard-runtarget" data-role="runtarget" data-composite="' + _esc(c.id) + '" title="checking where a Run will execute…" ' +
               'style="display:inline-block;margin-left:8px;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;' +
               'background:#eef1f4;color:#8a97a4;vertical-align:middle">Runs: …</span>' +
+            '<a href="#" class="pcard-signin" data-role="signin" style="display:none;margin-left:6px;font-size:11px;' +
+              'font-weight:600;vertical-align:middle" title="Sign in to compose-api: your runs then go there as you">' +
+              'Sign in</a>' +
             '<code class="loom-addr">' + _esc(addr) + '</code>' +
             // Build-error warning chip (PR #1111 degrade). Hidden until a
             // composite-state fetch reports the shown wiring is stale/degraded
@@ -1286,11 +1205,14 @@
             '<button class="pcard-hdr-collapse" type="button" onclick="event.stopPropagation();_toggleCardHeader(this)" title="Collapse this bar to maximize the view">⌃</button>' +
             _shareCompositeBtn() +
             _compositeJsonBtn() +
-            (c.contract_audit ? _compositeContractBtn() : '') +
+            _compositeContractBtn() +
             _compositeCodeBtn(c.id) +
             _cardMaximizeBtn() +
             _cardPopoutBtn(c.id, 'composite') +
           '</div>' +
+          // "Commit and build" (static/compose-build.js): hidden unless the preflight says this workspace can
+          // build a commit for compose-api; filled by window.ComposeBuild.
+          '<div class="pcard-build" data-role="compose-build" style="display:none;padding:0 12px 4px"></div>' +
           // Thin restore strip — shown only while the header is collapsed
           // (pcard-hdr-hidden); click to bring the bar back.
           '<button class="pcard-hdr-restore" type="button" onclick="_toggleCardHeader(this)" title="Show the composite bar">▸ ' + _esc(c.name) + '</button>' +
@@ -1307,17 +1229,12 @@
           '<div class="pcard-json-view" data-role="composite-json" hidden>' +
             '<div class="pcard-json-body"></div>' +
           '</div>' +
-          // Contract-audit panel — hidden until the header "§ Contract" button
-          // toggles it (mirrors the JSON view). The REAL composite audit (a
-          // per-process roll-up + wiring check) is expensive — it builds the
-          // composite's core — so it's fetched lazily on first open from
-          // /api/composite-contract-audit, not baked into the card. The card's
-          // own c.contract_audit is the coreless stub ("unavailable").
-          (c.contract_audit
-            ? '<div class="pcard-json-view pcard-contract-view" data-role="composite-contract" hidden>' +
-                '<div class="pcard-contract-body"></div>' +
-              '</div>'
-            : '') +
+          // Wiring-audit panel — hidden until the header "§ Wiring" button
+          // toggles it. Building the composite's core is expensive, so it is
+          // fetched lazily on first open from /api/composite-contract-audit.
+          '<div class="pcard-json-view pcard-contract-view" data-role="composite-contract" hidden>' +
+            '<div class="pcard-contract-body"></div>' +
+          '</div>' +
         '</div>' +
         '<div class="pcard-acc">' +
           // Card-owned Cloud-run status chip. When a Run dispatches to the Cloud
@@ -1350,8 +1267,6 @@
           // Run/Step · Outputs), lazy-mounted on first open. Graph collapsed at
           // first so run + outputs lead.
           _pcardSection('explore', 'Explore', '<span class="pcard-sec-hint">◆ Configure · run · outputs — click to open</span>', _compositeLoomExplore(c), { wide: true, feature: true }) +
-          // Contract audit now lives in a header-toggled panel (the "§ Contract"
-          // button + .pcard-contract-view above), not an always-open accordion.
         '</div>' +
       '</div>' +
     '</div>';

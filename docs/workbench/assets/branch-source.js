@@ -9,42 +9,110 @@
   var NEW_BRANCH_SENTINEL = "__new_branch__";
   var pollTimer = null;
 
-  // Snapshot (published static bundle): no live backend. The Source panel
-  // becomes a navigator across the SIBLING published workspaces listed in a
-  // static manifest (default ../workspaces.json), and "Switch" navigates to the
-  // chosen bundle instead of an in-process re-point.
-  var SNAP = (window.__DASH_CONFIG__ || {}).mode === "snapshot";
-  function _manifestUrl() {
-    var cfg = window.__DASH_CONFIG__ || {};
-    return cfg.workspacesManifest || "../workspaces.json";
+  // Remote builds are the `builds` feature (docs/backend-adapters.md §2.1, step
+  // P3 F3): the Cloud scope, the remote-health row, the build rows/actions and
+  // the /api/source/builds request all need it, and so does VivEnv's Cloud scope
+  // (the loom and the composite cards route by it). "Off" only when the declared
+  // features are KNOWN and lack `builds`; unknown (no answer yet, a failed fetch,
+  // no BackendFeatures on the page) behaves as before this step, and the server
+  // refuses what it cannot do.
+  var FEATURES_WAIT_MS = 1500;   // longest the first paint waits for the features
+  function _features() {
+    var F = window.BackendFeatures;
+    return (F && typeof F.ready === "function" && typeof F.known === "function") ? F : null;
   }
-  function _currentRepoName() {
-    var bp = (window.__DASH_CONFIG__ || {}).basePath || "";
-    var parts = bp.replace(/\/+$/, "").split("/");
-    return parts[parts.length - 1] || "";
+  function _buildsOff() {
+    var F = _features();
+    return !!(F && F.known() && !F.has("builds"));
   }
-  async function _loadSnapshotEntries() {
-    state.error = null;
-    var cur = _currentRepoName();
+  // Resolves once the features are settled (known or unknown); never rejects.
+  function _featuresSettled() {
+    var F = _features();
+    if (!F) return Promise.resolve();
+    return Promise.resolve().then(function () { return F.ready(); }).then(function () {}, function () {});
+  }
+  // A Cloud scope held from before the features were known (the active source
+  // was a materialized build, or a card flipped the scope) reads Local once they
+  // are known without `builds`. Returns whether it changed.
+  function _dropCloudScope() {
+    if (state.scope !== "remote" || !_buildsOff()) return false;
+    state.scope = "local";
+    state.repo = null; state.branch = null; state.newBranch = ""; state.showAllBuilds = false;
+    state.entries = []; state.error = null; state.health = null;
+    return true;
+  }
+  // The help text's build-only items (index.html.j2, data-feature="builds").
+  function _hideBuildHelp() {
+    if (!_buildsOff() || typeof document.querySelectorAll !== "function") return;
     try {
-      var r = await fetch(_manifestUrl());
-      var d = r.ok ? await r.json() : [];
-      var list = Array.isArray(d) ? d : (d.workspaces || []);
-      state.entries = list.map(function (w) {
-        var name = w.name || w.repo;
-        return { repo: name, branch: w.branch || "", commit: w.commit || "",
-                 label: name + (w.branch ? " @ " + w.branch : ""),
-                 url: w.url, current: name === cur };
-      });
-      state.current = state.entries.filter(function (e) { return e.current; })[0] || null;
-    } catch (e) { state.entries = []; }
+      document.querySelectorAll('[data-feature="builds"]').forEach(function (el) { el.style.display = "none"; });
+    } catch (e) { /* no DOM */ }
   }
+
+  // Snapshot (published static bundle / hub shell): no live backend. The Source
+  // panel shows only THIS published workspace — its provenance (repo · branch ·
+  // commit · env, with GitHub links) and the "Run on your computer" sync command.
+  // The cross-workspace navigator was removed; the top-left workspace switcher
+  // already lists every published workspace.
+  var SNAP = (window.__DASH_CONFIG__ || {}).mode === "snapshot";
 
   function _el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
     return e;
+  }
+
+  // A descriptive action row: plain name + one-line "what it does" + the button
+  // on the right. Replaces the bare button grid so every action explains itself.
+  function _actRow(name, desc, btn) {
+    var row = _el("div", "viv-act");
+    var text = _el("div", "viv-act-text");
+    text.appendChild(_el("div", "viv-act-name", name));
+    if (desc) text.appendChild(_el("div", "viv-act-desc", desc));
+    row.appendChild(text);
+    if (btn) {
+      if (btn.classList && btn.classList.add) btn.classList.add("viv-act-go");
+      else btn.className = (btn.className || "") + " viv-act-go";
+      row.appendChild(btn);
+    }
+    return row;
+  }
+
+  // Turn a publish failure into a next step, not a dead end. The API returns a
+  // stable `code` (dirty / no_auth / detached / no_remote / no_git / …); map each
+  // to what to do, and for the common "dirty tree" case offer to commit right now.
+  function _publishGuide(code, message) {
+    if (code === "dirty") {
+      var go = window.confirm(
+        "Publishing builds a clean, read-only copy of this branch, so it needs your "
+        + "changes committed first — and you have uncommitted changes.\n\n"
+        + "Commit & push them now? Then click “Publish to web” again.\n\n"
+        + "OK = commit & push now   ·   Cancel = leave them (commit or stash yourself)");
+      if (go && typeof window._commitAndPush === "function") window._commitAndPush();
+      return;
+    }
+    if (code === "no_auth") {
+      window.alert("Publishing pushes to GitHub, but you’re not signed in for push.\n\n"
+        + "Open “Manage sign-in” in the GitHub section below, add a token, then publish again.");
+      return;
+    }
+    if (code === "detached") {
+      window.alert("This checkout isn’t on a branch (detached HEAD).\n\n"
+        + "Check out a branch, then publish.");
+      return;
+    }
+    if (code === "no_remote") {
+      window.alert("This repo has no GitHub “origin” remote to publish to.\n\n"
+        + "Add one (git remote add origin …), then publish.");
+      return;
+    }
+    if (code === "no_git") {
+      window.alert("This workspace isn’t a git repository, so there’s nothing to publish.");
+      return;
+    }
+    // build_failed / push_failed / bad_branch / unknown → show the detail.
+    window.alert("Publish failed: " + (message || "error"));
   }
 
   function _short(c) { return (c || "").slice(0, 10); }
@@ -88,7 +156,7 @@
   // Session-per-tab (pinned-for-life): a tab is one source for its life, so a
   // selection OPENS A NEW TAB bound to it rather than re-pointing this one.
   //   local workspace → /?workspace=<catalog-name>   (session.js binds by name)
-  //   sms-api build    → /?build=<simulator_id>        (…→ switch-build, materialize)
+  //   remote build     → /?build=<simulator_id>        (…→ switch-build, materialize)
   // session.js's bootstrap force-mints a fresh per-tab session in the new tab and
   // performs the bind; session-status.js shows the ⏳ favicon while a build
   // materializes. A local entry with no catalog name falls back to the in-place
@@ -217,7 +285,7 @@
         ? await rb.json().catch(function () { return { error: "bad response" }; })
         : { error: "unreachable" };
       if (db.error) {
-        // Transient outage (the sms-api tunnel reconnecting): ride it out. Keep
+        // Transient outage (the remote backend reconnecting): ride it out. Keep
         // the last-known builds on screen instead of blanking the panel —
         // _render shows a quiet "reconnecting" chip, not the raw error.
         state.error = db.error;
@@ -246,7 +314,7 @@
     return out.sort();
   }
 
-  // Remote sms-api health indicator row (state.health = {configured, base_url,
+  // Remote backend health indicator row (state.health = {configured, base_url,
   // reachable, version, error} from /api/source/remote-health).
   function _healthRow() {
     var h = state.health;
@@ -258,14 +326,14 @@
     if (!h) {
       color = "#93a1b5"; txt = "checking remote endpoint…";
     } else if (!h.configured && !h.reachable) {
-      color = "#5d6b7e"; txt = "SMS_API_BASE not set — remote disabled";
+      color = "#5d6b7e"; txt = "No remote backend configured — remote disabled";
     } else if (h.reachable) {
       color = "#41d886";
-      txt = h.base_url + (h.version ? "  ·  sms-api v" + h.version : "") + "  ·  reachable ✓";
+      txt = (h.base_url || "") + (h.version ? "  ·  backend v" + h.version : "") + "  ·  reachable ✓";
       dot.style.boxShadow = "0 0 6px " + color;
     } else {
       color = "#ff5d6c";
-      txt = h.base_url + " — unreachable ✗ (is the tunnel up?)";
+      txt = (h.base_url || "remote backend") + " — unreachable ✗ (is the tunnel up?)";
       if (h.error) row.title = h.error;
     }
     dot.style.background = color;
@@ -280,30 +348,40 @@
     var host = document.getElementById("viv-branch-source");
     if (!host) return;
     host.innerHTML = "";
-    host.appendChild(_el("h3", "viv-bs-title", "Environment"));
-    // One-line scope cue so the two cards read as distinct jobs: this card is
-    // "where the tab runs"; the GitHub card below is "sync & collaborate".
-    var _sub = _el("div", "viv-bs-subtitle", "Choose where to work with this project. Local uses a checkout on your computer; Cloud uses a reusable environment managed by Workbench.");
-    _sub.style.cssText = "color:#93a1b5; font-size:12px; margin:-4px 0 12px";
-    host.appendChild(_sub);
+    // Publish lives in the GitHub "Share" row below (appended there on render),
+    // so it survives this host.innerHTML reset — drop any stale copy first.
+    var _oldPub = document.getElementById("viv-act-publish");
+    if (_oldPub) _oldPub.remove();
+    host.appendChild(_el("h3", "viv-bs-title", "Working on"));
+    var buildsOff = _buildsOff();
+    // Local is self-evident (a checkout on your computer); only Cloud needs a
+    // word, and only when builds are enabled. No jargon when there's one option.
+    if (!buildsOff) {
+      var _sub = _el("div", "viv-bs-subtitle",
+        "Local is a checkout on your computer; Cloud is a reusable environment managed by Workbench.");
+      _sub.style.cssText = "color:#93a1b5; font-size:12px; margin:-4px 0 12px";
+      host.appendChild(_sub);
+    }
 
     // Read-only (remote-server) mode: the switchable sources are the workspaces
     // checked out ON the server — these are the "local" workspace-catalog entries
     // (path-based, switched in-process via /api/source/switch). The "remote"
-    // scope (sms-api repo@commit builds) is a separate capability that needs the
-    // sms-api tunnel; keep it available but do NOT force it (forcing remote routed
+    // scope (remote repo@commit builds) is a separate capability that needs the
+    // remote backend; keep it available but do NOT force it (forcing remote routed
     // the Switch button to the simulator_id path, which on-disk workspaces lack →
     // the button silently did nothing). Labels are clarified for the remote client.
     var RO = !!((window._uiConfig || {}).readonly);
 
     // Scope toggle — wrap the buttons in a segmented group so they share one grid
     // cell (otherwise each button lands in its own cell and "Remote" wraps).
+    // Without `builds` there is only Local: no toggle.
+    if (!buildsOff) {
     var scopeRow = _el("div", "viv-bs-row");
     scopeRow.appendChild(_el("label", "viv-bs-key", "Environment"));
     var scopeGroup = _el("div", "viv-bs-scope-group");
     ["local", "remote"].forEach(function (s) {
       var label = RO
-        ? (s === "local" ? "Workspaces" : "sms-api builds")
+        ? (s === "local" ? "Workspaces" : "Remote builds")
         : (s === "local" ? "Local" : "Cloud");
       var b = _el("button", "viv-bs-toggle" + (state.scope === s ? " active" : ""), label);
       b.addEventListener("click", function () { state.scope = s; state.repo = null; state.branch = null; state.newBranch = ""; state.showAllBuilds = false; refresh(); });
@@ -311,8 +389,9 @@
     });
     scopeRow.appendChild(scopeGroup);
     host.appendChild(scopeRow);
+    }
 
-    // Remote endpoint health indicator: a 🟢/🔴 dot + the configured SMS_API_BASE,
+    // Remote endpoint health indicator: a 🟢/🔴 dot + the configured base URL,
     // so a user knows whether the remote deployment is even reachable *before* they
     // pick a build (no more silent hangs on an unreachable tunnel).
     if (state.scope === "remote") host.appendChild(_healthRow());
@@ -335,7 +414,7 @@
     var inRepo = state.entries.filter(function (e) { return e.repo === state.repo; });
     // Order the branch list for usefulness, not alphabetically (clearer remote
     // selection): `main` first, then most-recently-built branch first (recency =
-    // the branch's highest sms-api build id). Local scope has no build ids, so it
+    // the branch's highest remote build id). Local scope has no build ids, so it
     // falls back to main-first + the alphabetical order _distinct already gives.
     function _branchRecency(br) {
       var t = 0;
@@ -351,10 +430,10 @@
       if (b === "main" && a !== "main") return 1;
       return _branchRecency(b) - _branchRecency(a);
     });
-    // Remote scope: `branches` only ever covers branches with an existing sms-api
+    // Remote scope: `branches` only ever covers branches with an existing remote
     // build (state.entries is sourced from /api/source/builds) — registering a
     // brand-new branch's build already works server-side (/api/source/build-remote
-    // resolves any real branch's live HEAD via sms-api), the picker just never
+    // resolves any real branch's live HEAD via the remote backend), the picker just never
     // offered a way to type one (item 67). Append a sentinel option that reveals a
     // free-text branch input instead of forcing a pick from already-built ones.
     var branchOptions = branches.slice();
@@ -432,15 +511,30 @@
     }
     host.appendChild(commitRow);
 
-    // Actions
-    var actions = _el("div", "viv-bs-actions");
+    // The on-disk location of the active local source — the one orienting detail
+    // the Repo/Branch/Commit rows don't carry (so the cryptic one-row list below
+    // can be hidden when there's nothing else to pick).
+    var _selPath = (state.selected && state.selected.path) || (state.current && state.current.path);
+    if (_selPath && state.scope !== "remote") {
+      var pathRow = _el("div", "viv-bs-row");
+      pathRow.appendChild(_el("label", "viv-bs-key", ""));
+      pathRow.appendChild(_el("div", "viv-bs-path", _selPath));
+      host.appendChild(pathRow);
+    }
+
+    // Actions — grouped by intent, each a descriptive row (name + what it does).
+    // "Open & run" is the everyday group; "Share" (Commit/PR/Publish) is the row
+    // below, in the GitHub card.
+    host.appendChild(_el("div", "viv-bs-grouplabel", "Open & run"));
+    host.appendChild(_el("div", "viv-bs-grouplead", "Look at this branch, or get it running."));
+    var actions = _el("div", "viv-act-list");
     // Switch HERE — re-point THIS tab to the selected source in place. A remote
     // build downloads its workspace the first time (a few minutes; cached builds
     // are instant); a local workspace switches in-process. Distinct from "Open in
     // new tab" (which leaves this tab untouched).
     var remoteScope = state.scope === "remote";
 
-    var switchHereBtn = _el("button", "viv-bs-action", remoteScope ? "Use this environment" : "Use this environment");
+    var switchHereBtn = _el("button", "viv-bs-action", "Switch");
     switchHereBtn.id = "viv-bs-switch-here";
     switchHereBtn.title = remoteScope
       ? "Switch THIS tab to the selected remote build — downloads its ENTIRE workspace (hundreds of "
@@ -456,7 +550,7 @@
       else alert("Nothing to switch to — pick a repo/branch with a build or workspace.");
     });
 
-    var openBtn = _el("button", "viv-bs-action", "Open in new tab"); openBtn.id = "viv-bs-open";
+    var openBtn = _el("button", "viv-bs-action", "Open ↗"); openBtn.id = "viv-bs-open";
     openBtn.title = "Open the selected source in a NEW browser tab, leaving this tab unchanged "
       + "(each tab stays bound to its own source) — instant, and doesn't download anything.";
     openBtn.addEventListener("click", function () {
@@ -470,14 +564,21 @@
     // "Switch here" downloads the whole workspace and re-points this tab — so
     // emphasize Open (first, tinted) and de-emphasize Switch. A local workspace
     // switch is cheap, so there Switch here stays first.
+    // Row names + "what it does". "Open in a new tab" / "Switch this tab to it"
+    // are the plain names users scan; the buttons stay short (Open ↗ / Switch).
+    var openRow = _actRow("Open in a new tab",
+      "Look at this branch in a new tab. Nothing here changes — the quickest way to just look.", openBtn);
+    var switchRow = _actRow("Switch this tab to it", remoteScope
+      ? "Re-point the current tab to this cloud build (downloads its workspace the first time)."
+      : "Re-point the current tab at this source, in place of what it shows now.", switchHereBtn);
     if (remoteScope) {
       openBtn.style.cssText = "font-weight:600; border-color:#4bb3ae; color:#0d6e6b; background:#ecfdf9";
-      switchHereBtn.style.cssText = "opacity:.6";
-      actions.appendChild(openBtn);
-      actions.appendChild(switchHereBtn);
+      switchHereBtn.style.cssText = "opacity:.75";
+      actions.appendChild(openRow);
+      actions.appendChild(switchRow);
     } else {
-      actions.appendChild(switchHereBtn);
-      actions.appendChild(openBtn);
+      actions.appendChild(switchRow);
+      actions.appendChild(openRow);
     }
 
     // Commit + Push moved to the GitHub card below (that card owns git sync;
@@ -519,9 +620,12 @@
           alert("Build failed: network error");
         });
     });
-    actions.appendChild(buildBtn);
+    // "Build on cloud" only makes sense in Cloud scope (in Local it's disabled
+    // noise). Hidden here keeps the common Local view to just Open & Run.
+    if (!buildsOff && remoteScope) actions.appendChild(_actRow("Register a cloud build",
+      "Build this branch's current HEAD on the cloud so it can run remotely.", buildBtn));
 
-    var syncBtn = _el("button", "viv-bs-action", "Run locally"); syncBtn.id = "viv-bs-sync";
+    var syncBtn = _el("button", "viv-bs-action", "Copy command"); syncBtn.id = "viv-bs-sync";
     syncBtn.title = "Get a copy of this exact source on YOUR machine: pops a "
       + "‘vivarium-workbench sync <url>’ command that materializes this repo@commit workspace "
       + "(pinned by its uv.lock) locally. Copy-and-run it in a terminal — it does not change this tab.";
@@ -535,7 +639,49 @@
         console.log(note);
       }).catch(function () { alert("Could not fetch manifest"); });
     });
-    actions.appendChild(syncBtn);
+    actions.appendChild(_actRow("Run on your computer",
+      "Copy a terminal command that recreates this exact source on your own machine.", syncBtn));
+
+    // Publish THIS branch to vivaworkbench.org. Local only (the published
+    // snapshot has no backend to push from). Builds the read-only bundle and
+    // pushes it to the repo's gh-pages under workbench/branch/<slug>/, then hands
+    // back the hub URL. Guards (clean tree, signed in, branch checked out) are
+    // enforced server-side and surfaced as the error message.
+    if (state.scope === "local" && !SNAP) {
+      var pubBtn = _el("button", "viv-bs-action", "Publish to web ↗");
+      pubBtn.id = "viv-bs-publish-branch";
+      pubBtn.title = "Build this branch’s read-only workbench and publish it to "
+        + "vivaworkbench.org (pushed to this repo’s gh-pages). Needs a clean working "
+        + "tree, a GitHub sign-in (below), and a branch checked out.";
+      pubBtn.addEventListener("click", function () {
+        pubBtn.disabled = true; pubBtn.textContent = "Publishing…";
+        _setBusy("Building + publishing this branch to vivaworkbench.org…");
+        fetch("/api/source/publish-branch", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            _setBusy(""); pubBtn.disabled = false; pubBtn.textContent = "Publish branch to web";
+            if (res.ok && res.d && res.d.url) {
+              window.prompt("Published " + (res.d.branch || "this branch")
+                + " → open or copy this link:", res.d.url);
+            } else {
+              _publishGuide((res.d && res.d.code) || "", (res.d && res.d.error) || "");
+            }
+          })
+          .catch(function () {
+            _setBusy(""); pubBtn.disabled = false; pubBtn.textContent = "Publish branch to web";
+            alert("Publish failed: network error");
+          });
+      });
+      // Share action: sit next to Commit & Push / Open PR in the GitHub row
+      // below (as a descriptive row), so everything that pushes work outward is
+      // in one place. Falls back to the local actions group if that row's absent.
+      var _pubRow = _actRow("Publish a shareable site",
+        "Build a read-only copy of this branch and publish it to vivaworkbench.org.", pubBtn);
+      _pubRow.id = "viv-act-publish";
+      var _gitActions = document.getElementById("viv-git-actions");
+      (_gitActions || actions).appendChild(_pubRow);
+    }
 
     host.appendChild(actions);
 
@@ -546,17 +692,17 @@
         // Builds already on screen → a transient blip (tunnel reconnecting).
         // Quiet indicator only; the selectors/list above keep the last-known
         // builds, and this clears itself the moment a poll succeeds.
-        var chip = _el("div", "viv-bs-note", "⟳ sms-api reconnecting… showing last-known builds");
+        var chip = _el("div", "viv-bs-note", "⟳ remote backend reconnecting… showing last-known builds");
         chip.style.cssText = "color:#92740e;font-size:0.82em;opacity:0.8;margin-top:6px";
         host.appendChild(chip);
       } else {
         // No builds yet (first-load failure): a calm, actionable message — not
         // the raw urlopen error.
-        var errNote = _el("div", "viv-bs-note", "sms-api not reachable — is the tunnel up?"
+        var errNote = _el("div", "viv-bs-note", "Remote backend not reachable — is the tunnel up?"
           + (state.scope === "remote" ? " Auto-retrying every 5s…" : ""));
         var retryBtn = _el("button", "viv-bs-toggle", "Retry");
         retryBtn.style.marginLeft = "8px";
-        retryBtn.title = "Re-check sms-api now";
+        retryBtn.title = "Re-check the remote backend now";
         retryBtn.addEventListener("click", function () { _stopBuildsPoll(); refresh(); });
         errNote.appendChild(retryBtn);
         host.appendChild(errNote);
@@ -569,8 +715,9 @@
     // across ALL builds of the repo (every branch) so you can paste any commit.
     // Only shown when there's actually more than one source to pick from — a lone
     // current workspace doesn't need a filter box (it read as idle noise).
+    var showList = matches.length > 1 || (state.filter || "").trim();
     var search = null;
-    if (matches.length > 1 || (state.filter || "").trim()) {
+    if (showList) {
       // Section header — the list below is the browsable CATALOG (every
       // registered build / known workspace), conceptually distinct from the
       // Repo/Branch/Commit picker + actions above, which point THIS tab. The
@@ -596,10 +743,11 @@
       host.appendChild(search);
     }
 
-    var list = _el("ul", "viv-bs-list");
-    host.appendChild(list);
+    var list = showList ? _el("ul", "viv-bs-list") : null;
+    if (list) host.appendChild(list);
 
     function _fillList() {
+      if (!list) return;
       list.innerHTML = "";
       var f = (state.filter || "").trim().toLowerCase();
       var rows = matches;
@@ -612,7 +760,7 @@
       }
       // Newest-first (remote builds carry a monotonic simulator_id), with the
       // active source floated to the very top, then any build of the commit the
-      // workspace is on. sms-api accumulates a build per register/upload and has
+      // workspace is on. The backend accumulates a build per register/upload and has
       // no delete, so this history gets long — hence the sort + collapse below.
       rows = rows.slice().sort(function (a, b) {
         var ac = a.current ? 2 : (a.matchesWorkspace ? 1 : 0);
@@ -756,7 +904,7 @@
       }
     }
     if (search) search.addEventListener("input", function () { state.filter = search.value; _fillList(); });
-    _fillList();
+    if (list) _fillList();
   }
 
   function _selectRow(key, id, options, value, onChange, labelFn) {
@@ -782,8 +930,27 @@
   // hash), build time, and the one-liner to clone + reproduce it locally. Data
   // comes from __DASH_CONFIG__.provenance, injected by publish.py. No live
   // backend needed — this is the whole point of surfacing it in read-only mode.
+  // Provenance (repo · branch · commit · env) for the published page. A
+  // standalone bundle has it injected by publish.py as __DASH_CONFIG__.provenance;
+  // the shared hub shell (vivaworkbench.org/app?ws=…) does NOT, so fall back to
+  // state.provenance, loaded at runtime from the workspace's snapshot.json.
+  function _provenance() {
+    return state.provenance || (window.__DASH_CONFIG__ || {}).provenance || null;
+  }
+
+  async function _loadSnapshotProvenance() {
+    if ((window.__DASH_CONFIG__ || {}).provenance || state.provenance) return;
+    try {
+      var ds = window.DataSource;
+      var snap = (ds && ds.loadPublishedSnapshot) ? await ds.loadPublishedSnapshot() : null;
+      // snapshot.json's `source` block is the same shape the provenance card reads
+      // (repo_url · repo_slug · branch · commit · commit_url · lockfile).
+      if (snap && snap.source) state.provenance = snap.source;
+    } catch (e) { /* no snapshot.json → the provenance card simply omits */ }
+  }
+
   function _renderProvenance(host) {
-    var p = (window.__DASH_CONFIG__ || {}).provenance;
+    var p = _provenance();
     if (!p || (!p.repo_url && !p.commit)) return;
     var card = _el("div", "viv-bs-provenance");
 
@@ -800,7 +967,19 @@
     if (p.branch) {
       var brRow = _el("div", "viv-bs-row");
       brRow.appendChild(_el("label", "viv-bs-key", "Branch"));
-      brRow.appendChild(_el("span", "viv-bs-commit", p.branch));
+      // Link the branch to its GitHub tree when the repo is known, so the branch
+      // being shown is one click away (user ask).
+      var brVal;
+      if (p.repo_url) {
+        brVal = _el("a", "viv-bs-commit");
+        brVal.href = p.repo_url + "/tree/" + p.branch;
+        brVal.target = "_blank"; brVal.rel = "noopener";
+        brVal.title = "View this branch on GitHub";
+      } else {
+        brVal = _el("span", "viv-bs-commit");
+      }
+      brVal.textContent = p.branch;
+      brRow.appendChild(brVal);
       card.appendChild(brRow);
     }
     if (p.commit) {
@@ -833,110 +1012,60 @@
       card.appendChild(gRow);
     }
 
-    // Reproduce-locally one-liner (clone this exact repo@commit + verify lock).
-    var repro = _el("div", "viv-bs-prov-repro");
-    var dir = (window.location.origin + window.location.pathname).replace(/[^/]*$/, "");
-    var cmd = "vivarium-workbench sync " + dir.replace(/\/$/, "");
-    var lead = _el("div", "viv-bs-key");
-    lead.style.width = "auto";
-    lead.textContent = "Reproduce this workspace locally:";
-    repro.appendChild(lead);
-    var code = _el("code", "viv-bs-prov-cmd", cmd);
-    code.title = "Click to select · clones this repo@commit and verifies " + (p.lockfile || "uv.lock");
-    repro.appendChild(code);
-    // Spell out exactly which commit + environment `sync` reproduces, so the
-    // reader knows what they'll land without decoding the manifest behind the URL.
-    if (p.commit || p.lockfile) {
-      var pin = _el("div", "viv-bs-prov-pin");
-      var bits = [];
-      if (p.repo_slug || p.commit) bits.push("→ " + (p.repo_slug || "repo") + "@" + _short(p.commit || ""));
-      if (p.lockfile) bits.push(p.lockfile);
-      pin.textContent = bits.join(" · ");
-      pin.title = "sync resolves the manifest at this URL, which pins this commit + locked environment";
-      repro.appendChild(pin);
-    }
-    card.appendChild(repro);
-
+    // The reproduce-locally command is no longer inlined here — it's surfaced as
+    // the "Run on your computer" action row below (_renderRunLocal), matching the
+    // live Source page. This card stays the reproducibility FACTS (repo/commit/env).
     host.appendChild(card);
+  }
+
+  // "Run on your computer" (snapshot): the round-trip. Recreate THIS exact
+  // published version — repo@commit, pinned by its uv.lock — as a live local
+  // workbench. Same action name, wording, and descriptive-row shape as the live
+  // Source page, so the read-only site reads the same way. `vivarium-workbench
+  // sync <published-url>` resolves the commit + locked environment from this
+  // bundle's own manifest, so the reader needs nothing but the URL they're on.
+  function _renderRunLocal(host) {
+    var p = _provenance() || {};
+    var dir = (window.location.origin + window.location.pathname).replace(/[^/]*$/, "").replace(/\/$/, "");
+    var cmd = "vivarium-workbench sync " + dir;
+    var runBtn = _el("button", "viv-bs-action", "Copy command");
+    runBtn.id = "viv-bs-sync-local";
+    runBtn.title = "Clone this exact repo@commit and verify " + (p.lockfile || "uv.lock") + " on your machine";
+    runBtn.addEventListener("click", function () {
+      window.prompt("Run this locally to sync your workbench to this published version:", cmd);
+    });
+    var pin = (p.repo_slug || p.commit)
+      ? " (" + (p.repo_slug || "repo") + "@" + _short(p.commit || "") + ")" : "";
+    host.appendChild(_el("div", "viv-bs-grouplabel", "Open & run"));
+    host.appendChild(_el("div", "viv-bs-grouplead",
+      "Recreate this published version on your own machine."));
+    var listEl = _el("div", "viv-act-list");
+    listEl.appendChild(_actRow("Run on your computer",
+      "Copy a terminal command that syncs your local workbench to this exact published version"
+      + pin + ", pinned to its locked environment.", runBtn));
+    host.appendChild(listEl);
   }
 
   function _renderSnapshot() {
     var host = document.getElementById("viv-branch-source");
     if (!host) return;
     host.innerHTML = "";
-    host.appendChild(_el("h3", "viv-bs-title", "Environment"));
+    host.appendChild(_el("h3", "viv-bs-title", "Working on"));
 
     _renderProvenance(host);
-
-    var entries = state.entries || [];
-    var names = entries.map(function (e) { return e.repo; });
-    if (!state.selected || names.indexOf(state.selected.repo) < 0) {
-      state.selected = state.current || entries[0] || null;
-    }
-    if (!entries.length) {
-      // The provenance card above is the primary content; only add the
-      // sibling-workspaces note when there genuinely could have been more.
-      host.appendChild(_el("p", "viv-bs-note viv-bs-note-siblings",
-        "No other published workspaces linked from this one."));
-      return;
-    }
-    host.appendChild(_el("div", "viv-bs-prov-head", "Other published workspaces"));
-    host.appendChild(_selectRow("Repo", "viv-bs-repo", names,
-      state.selected ? state.selected.repo : null, function (v) {
-        state.selected = entries.filter(function (e) { return e.repo === v; })[0] || null;
-        _renderSnapshot();
-      }));
-
-    var sel = state.selected || {};
-    var brRow = _el("div", "viv-bs-row");
-    brRow.appendChild(_el("label", "viv-bs-key", "Branch"));
-    brRow.appendChild(_el("span", "viv-bs-commit", sel.branch || "—"));
-    host.appendChild(brRow);
-    var cRow = _el("div", "viv-bs-row");
-    cRow.appendChild(_el("label", "viv-bs-key", "Commit"));
-    cRow.appendChild(_el("span", "viv-bs-commit", sel.commit ? _short(sel.commit) : "—"));
-    if (sel.current) cRow.appendChild(_el("span", "viv-bs-current", "current ✓"));
-    host.appendChild(cRow);
-
-    var actions = _el("div", "viv-bs-actions");
-    var switchBtn = _el("button", "viv-bs-action", "Switch"); switchBtn.id = "viv-bs-switch";
-    switchBtn.disabled = !!sel.current;
-    switchBtn.title = sel.current ? "Already viewing this workspace" : "Open this workspace";
-    switchBtn.addEventListener("click", function () {
-      if (!sel.current && sel.url) window.location.href = sel.url;
-    });
-    actions.appendChild(switchBtn);
-
-    var syncBtn = _el("button", "viv-bs-action", "Sync to local"); syncBtn.id = "viv-bs-sync";
-    syncBtn.title = "Reproduce this exact repo@commit on your machine";
-    syncBtn.addEventListener("click", function () {
-      var dir = (window.location.origin + window.location.pathname).replace(/[^/]*$/, "");
-      var cmd = "vivarium-workbench sync " + dir.replace(/\/$/, "");
-      window.prompt("Run this locally to clone + reproduce this workspace:", cmd);
-    });
-    actions.appendChild(syncBtn);
-    host.appendChild(actions);
-
-    var list = _el("ul", "viv-bs-list");
-    entries.forEach(function (e) {
-      var li = _el("li", "viv-bs-list-row" + (e.current ? " current" : ""));
-      var lbl = _el("span", "viv-bs-list-label", e.label + (e.current ? "  (this)" : ""));
-      if (!e.current && e.url) {
-        lbl.style.cursor = "pointer";
-        lbl.title = "Open this workspace";
-        lbl.addEventListener("click", function () { window.location.href = e.url; });
-      }
-      li.appendChild(lbl);
-      list.appendChild(li);
-    });
-    host.appendChild(list);
+    _renderRunLocal(host);
+    // The "Other published workspaces" navigator + sibling list were removed:
+    // the top-left workspace switcher already lists every published workspace, so
+    // repeating it here was redundant. This page is now only "what you're looking
+    // at" + how to get it — the provenance facts (with GitHub repo/branch/commit
+    // links) and the "Run on your computer" sync command.
   }
 
   function _stopBuildsPoll() {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   }
 
-  // While a Remote source is selected but sms-api is unreachable, keep
+  // While a Remote source is selected but the backend is unreachable, keep
   // re-checking in the background so a recovered tunnel clears the error and
   // populates the builds on its own — no manual page reload needed.
   function _ensureBuildsPoll() {
@@ -953,18 +1082,25 @@
   async function refresh() {
     var host = document.getElementById("viv-branch-source");
     if (!host) return;
-    if (SNAP) { await _loadSnapshotEntries(); _renderSnapshot(); return; }
+    if (SNAP) { await _loadSnapshotProvenance(); _renderSnapshot(); return; }
     _stopBuildsPoll();
+    // /api/workspaces is slow (git status across every workspace). Start it NOW,
+    // before the features wait, so a slow features answer never delays it; it is
+    // fetched ONCE and reused for both `current` and the local entries.
+    var wsFetch = fetch("/api/workspaces").catch(function () { return null; });
+    // Wait (briefly, bounded) for the declared features so a workbench without
+    // `builds` never flashes the Cloud toggle; usually already settled. Only the
+    // render is gated on this race, not the workspaces fetch above.
+    await Promise.race([_featuresSettled(), new Promise(function (res) { setTimeout(res, FEATURES_WAIT_MS); })]);
+    _dropCloudScope();
+    _hideBuildHelp();
     // Paint the Source shell (title + Scope toggle + selectors) IMMEDIATELY so it
     // appears on the first visit even while the workspace/builds fetches are in
     // flight — those can take many seconds, and the panel previously stayed blank
     // until they finished. A second _render() below fills in the loaded entries.
     state.loading = true;
     _render();
-    // /api/workspaces is slow (git status across every workspace). Fetch it ONCE
-    // here and reuse it for both `current` and the local entries (was fetched
-    // twice, doubling the wait).
-    var r = await fetch("/api/workspaces").catch(function () { return null; });
+    var r = await wsFetch;
     var wsData = (r && r.ok) ? await r.json().catch(function () { return {}; }) : {};
     state._wsData = wsData;
     var cur = wsData.current || null;
@@ -985,7 +1121,7 @@
     // honor the user's explicit scope toggle.
     if (!state.inited) {
       state.inited = true;
-      state.scope = state.currentSimId != null ? "remote" : "local";
+      state.scope = (state.currentSimId != null && !_buildsOff()) ? "remote" : "local";
       state.repo = null; state.branch = null;
     }
     // `cur` (from /api/workspaces) carries only {name, path} — the DISPLAY name,
@@ -996,8 +1132,12 @@
     // (e.g. "3d-ecoli"). Seed from the matching workspaces-list entry (curEntry,
     // computed above) which carries the real repo name.
     state.current = cur ? { repo: (curEntry && curEntry.repo) || cur.name } : null;
+    _dropCloudScope();
     await _loadEntries();
     state.loading = false;
+    // The features arrived (known, without `builds`) while a Cloud load was in
+    // flight: start over as Local rather than show remote builds.
+    if (_dropCloudScope()) return refresh();
     // Seed the selectors from the active remote build so it shows as current.
     if (state.currentSimId != null) {
       var cb = state.entries.filter(function (e) { return e.simulator_id === state.currentSimId; })[0];
@@ -1020,11 +1160,14 @@
   // runBuild() returns the resolved Cloud build (state.selected already defaults
   // to the branch's latest, carrying {simulator_id, repo_url, commit}), or null
   // when the scope is Cloud but no build is available (Q3 — block the Run).
+  // Without `builds` (known) the scope is always Local: isCloud() is false even
+  // when a Cloud scope is still held, and setScope("remote") is a no-op. While
+  // the features are unknown the held scope stands, as before step P3 F3.
   window.VivEnv = {
-    scope: function () { return state.scope; },
-    isCloud: function () { return state.scope === "remote"; },
+    scope: function () { return _buildsOff() ? "local" : state.scope; },
+    isCloud: function () { return state.scope === "remote" && !_buildsOff(); },
     runBuild: function () {
-      if (state.scope !== "remote") return null;
+      if (state.scope !== "remote" || _buildsOff()) return null;
       var s = state.selected;
       if (s && s.simulator_id != null) return s;
       // Local checkout, no explicit build picked: if the workspace's checked-out
@@ -1050,6 +1193,7 @@
     // Source panel isn't mounted, still fire viv:envchange so the cards update.
     setScope: function (s) {
       if (s !== "local" && s !== "remote") return;
+      if (s === "remote" && _buildsOff()) return;
       if (state.scope === s) return;
       state.scope = s;
       state.repo = null; state.branch = null; state.newBranch = ""; state.showAllBuilds = false;
@@ -1060,6 +1204,17 @@
       }
     }
   };
+  if (!SNAP) {
+    _featuresSettled().then(function () {
+      if (!_buildsOff()) return;
+      var changed = _dropCloudScope();
+      _hideBuildHelp();
+      // A refresh in flight re-checks the scope itself (above); otherwise
+      // re-render the mounted panel without the Cloud controls.
+      if (!state.loading && state.inited && document.getElementById("viv-branch-source")) refresh();
+      if (changed) { try { window.dispatchEvent(new Event('viv:envchange')); } catch (e) { /* older browsers */ } }
+    });
+  }
   document.addEventListener("DOMContentLoaded", function () {
     if (document.getElementById("viv-branch-source")) refresh();
   });

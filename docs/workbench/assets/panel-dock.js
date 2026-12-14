@@ -29,7 +29,60 @@
       });
       localStorage.setItem('viv.panels.reset.v1', '1');
     }
+    // v2: the dock-layout storage changed from a flat per-side order
+    // (`viv.dock.order` = {side: [key,...]}) to a multi-lane model (side-by-side
+    // columns), and the per-side stack sizes/grows gained a lane dimension.
+    // A browser upgraded from an earlier build still holds the OLD-shape layout,
+    // which wedges the new engine — panels pile onto one dock at a stale width,
+    // so they overlap, look unresponsive, and resist dragging (no exception; it's
+    // a silent layout corruption). Clear the format-changed layout keys ONCE so
+    // the panels fall back to their defaults; later dock/drag choices re-persist
+    // in the new shape. Open/collapsed prefs (viv.*.userset / .open / .dock) are
+    // untouched — only the layout geometry is stale.
+    if (localStorage.getItem('viv.panels.reset.v2') == null) {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k === 'viv.dock.order' || k.indexOf('viv.stack.') === 0) {
+          localStorage.removeItem(k);
+        }
+      });
+      localStorage.setItem('viv.panels.reset.v2', '1');
+    }
   } catch (e) { /* private mode — the right/closed defaults already apply */ }
+
+  // Default starting layout (first load, or after a "Reset panel layout"): Registry
+  // and Studies share the left dock as a single TAB GROUP, both open — the two core
+  // browse tools are one tab apart, and navigating between their pages just switches
+  // the active tab (see routeSwitch) instead of closing one. Runs once (sentinel),
+  // at load, BEFORE either panel reads its stored open/dock state, and only when the
+  // user has no dock order of their own (an existing layout is never overwritten).
+  // The sentinel is cleared by _vivResetPanels, so "Reset panel layout" returns here.
+  try {
+    if (localStorage.getItem('viv.panels.seed.v1') == null) {
+      localStorage.setItem('viv.panels.seed.v1', '1');
+      if (localStorage.getItem('viv.dock.order') == null) {
+        localStorage.setItem('viv.studies.dock', 'left');
+        localStorage.setItem('viv.registry.dock', 'left');
+        localStorage.setItem('viv.studies.open', '1');
+        localStorage.setItem('viv.registry.open', '1');
+        localStorage.setItem('viv.dock.order',
+          JSON.stringify({ left: [{ t: ['studies', 'registry'], active: 'studies' }] }));
+      }
+    }
+  } catch (e) { /* private mode — defaults apply without persistence */ }
+
+  // User-facing recovery: clear ALL remembered panel state (open / dock side /
+  // size / lane geometry) and reload, returning every docked panel to its default
+  // layout. For escaping a wedged or confusing arrangement (e.g. an empty panel or
+  // leftover space). Wired to the "Reset panel layout" button in Settings. The
+  // viv.panels.reset.* flags are kept so the one-time migrations don't re-run.
+  global._vivResetPanels = function () {
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf('viv.') === 0 && k.indexOf('viv.panels.reset.') !== 0) localStorage.removeItem(k);
+      });
+    } catch (e) { /* private mode — nothing persisted to clear */ }
+    location.reload();
+  };
 
   function svg(inner) {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" ' +
@@ -66,24 +119,153 @@
   var REGISTRY = [];
   function loadOrder() { try { return JSON.parse(localStorage.getItem('viv.dock.order') || '{}') || {}; } catch (e) { return {}; } }
   function saveOrder(o) { try { localStorage.setItem('viv.dock.order', JSON.stringify(o)); } catch (e) { /* private mode */ } }
-  function sideKeys(side) { var a = loadOrder()[side]; return Array.isArray(a) ? a.slice() : []; }
-  function setSideKeys(side, keys) { var o = loadOrder(); o[side] = keys; saveOrder(o); }
-  function orderIndex(side, key) { var i = sideKeys(side).indexOf(key); return i < 0 ? 1e6 : i; }
-  function ensureInOrder(side, key) { var ks = sideKeys(side); if (ks.indexOf(key) < 0) { ks.push(key); setSideKeys(side, ks); } }
-  function dropFromAllSides(key, exceptSide) {
-    var o = loadOrder(), changed = false;
-    Object.keys(o).forEach(function (s) {
-      if (s === exceptSide || !Array.isArray(o[s])) return;
-      var n = o[s].filter(function (k) { return k !== key; });
-      if (n.length !== o[s].length) { o[s] = n; changed = true; }
+  // Per-side layout is a list of LANES. On a left/right side a lane is a COLUMN and
+  // lanes sit side by side; on a top/bottom band a lane is a ROW and lanes stack.
+  // Each lane is an ordered list of panel keys stacked along the side's main axis.
+  // Legacy flat ['a','b'] (one column) normalizes to [['a','b']] — one lane renders
+  // exactly like the pre-lanes single-column layout.
+  // A lane member is a bare panel key (string) OR a tab GROUP {t:[key,...], active:key}.
+  function laneItemKeys(item) { return typeof item === 'string' ? [item] : (item && Array.isArray(item.t) ? item.t.slice() : []); }
+  function normalizeLane(lane) {
+    var seen = {}, out = [];
+    (lane || []).forEach(function (item) {
+      if (typeof item === 'string') {
+        if (!seen[item]) { seen[item] = 1; out.push(item); }
+        return;
+      }
+      if (!item || !Array.isArray(item.t)) return;
+      var t = item.t.filter(function (k) { if (seen[k]) return false; seen[k] = 1; return true; });
+      if (!t.length) return;
+      out.push({ t: t, active: t.indexOf(item.active) >= 0 ? item.active : t[0] });
     });
-    if (changed) saveOrder(o);
+    return out;
+  }
+  function sideLanes(side) {
+    var a = loadOrder()[side];
+    if (!Array.isArray(a) || !a.length) return [];
+    if (!Array.isArray(a[0])) a = [a];                            // legacy flat → one lane
+    return a.map(function (l) { return normalizeLane(Array.isArray(l) ? l : []); }).filter(function (l) { return l.length; });
+  }
+  function setSideLanes(side, lanes) {
+    var clean = (lanes || []).map(function (l) { return (l || []).slice(); }).filter(function (l) { return l.length; });
+    var o = loadOrder(); if (clean.length) o[side] = clean; else delete o[side]; saveOrder(o);
+  }
+  function laneKeys(l) { return l.reduce(function (acc, it) { return acc.concat(laneItemKeys(it)); }, []); }
+  function sideKeys(side) { return sideLanes(side).reduce(function (acc, l) { return acc.concat(laneKeys(l)); }, []); }   // flattened (back-compat)
+  function setSideKeys(side, keys) { setSideLanes(side, keys && keys.length ? [keys] : []); }                    // single-lane setter
+  function laneOf(side, key) { var ls = sideLanes(side); for (var i = 0; i < ls.length; i++) if (laneKeys(ls[i]).indexOf(key) >= 0) return i; return -1; }
+  function groupOf(side, key) {
+    var ls = sideLanes(side);
+    for (var i = 0; i < ls.length; i++) for (var j = 0; j < ls[i].length; j++) {
+      var it = ls[i][j]; if (typeof it !== 'string' && it.t.indexOf(key) >= 0) return it;
+    }
+    return null;
+  }
+  // Pull key out of one lane's items; a group left with one member dissolves to a bare key,
+  // with zero it vanishes. Returns {lane, changed}.
+  function pullKey(lane, key) {
+    var changed = false, out = [];
+    lane.forEach(function (it) {
+      if (typeof it === 'string') { if (it === key) changed = true; else out.push(it); return; }
+      var i = it.t.indexOf(key);
+      if (i < 0) { out.push(it); return; }
+      changed = true;
+      var t = it.t.filter(function (k) { return k !== key; });
+      if (t.length === 1) out.push(t[0]);
+      else if (t.length > 1) {
+        // Removing the ACTIVE member follows the same rule as closing it: right neighbor, else left.
+        var na = it.active === key ? activeAfterClose(it, key) : it.active;
+        out.push({ t: t, active: t.indexOf(na) >= 0 ? na : t[0] });
+      }
+    });
+    return { lane: out, changed: changed };
+  }
+  function removeFromSide(side, key) {
+    var ls = sideLanes(side), changed = false;
+    ls = ls.map(function (l) { var r = pullKey(l, key); if (r.changed) changed = true; return r.lane; });
+    if (changed) setSideLanes(side, ls);
+  }
+  function detachFromTab(side, key) { if (groupOf(side, key)) removeFromSide(side, key); }
+  function setActiveTab(side, key) {
+    var g = groupOf(side, key); if (!g) return;
+    g.active = key;
+    // g belongs to a fresh sideLanes() read; rewrite the whole side with it applied
+    var ls = sideLanes(side);
+    ls.forEach(function (l) { l.forEach(function (it) { if (typeof it !== 'string' && it.t.indexOf(key) >= 0) it.active = key; }); });
+    setSideLanes(side, ls);
+  }
+  function mergeIntoTab(side, dragKey, relKey) {
+    if (dragKey === relKey || laneOf(side, relKey) < 0) return;
+    ['left', 'right', 'top', 'bottom'].forEach(function (s) { removeFromSide(s, dragKey); });
+    var ls = sideLanes(side);
+    for (var i = 0; i < ls.length; i++) for (var j = 0; j < ls[i].length; j++) {
+      var it = ls[i][j];
+      if (typeof it === 'string') {
+        if (it !== relKey) continue;
+        ls[i][j] = { t: [relKey, dragKey], active: dragKey };
+      } else {
+        if (it.t.indexOf(relKey) < 0) continue;
+        it.t.push(dragKey); it.active = dragKey;
+      }
+      setSideLanes(side, ls); return;
+    }
+  }
+  function ensureInOrder(side, key) {
+    if (laneOf(side, key) >= 0) return;
+    var ls = sideLanes(side); if (!ls.length) ls.push([]);
+    ls[ls.length - 1].push(key); setSideLanes(side, ls);          // append to the last lane
+  }
+  function dropFromAllSides(key, exceptSide) {
+    ['left', 'right', 'top', 'bottom'].forEach(function (s) { if (s !== exceptSide) removeFromSide(s, key); });
+    // Same-side edge drop of a GROUPED member: pull it out of its group (ungrouped keeps its slot).
+    if (exceptSide && groupOf(exceptSide, key)) removeFromSide(exceptSide, key);
+  }
+  // Index of the lane ITEM (bare key or group) that contains key, or -1.
+  function laneItemIndex(lane, key) { for (var i = 0; i < lane.length; i++) if (laneItemKeys(lane[i]).indexOf(key) >= 0) return i; return -1; }
+  // Insert key as its own item before/after the item holding relKey (group-aware); unknown relKey
+  // appends to the last lane. Mutates + returns lanes.
+  function insertKeyRelative(lanes, relKey, key, after) {
+    var li = -1, at = -1;
+    for (var i = 0; i < lanes.length && li < 0; i++) { var x = laneItemIndex(lanes[i], relKey); if (x >= 0) { li = i; at = x; } }
+    if (li < 0) { if (!lanes.length) lanes.push([]); lanes[lanes.length - 1].push(key); }
+    else lanes[li].splice(after ? at + 1 : at, 0, key);
+    return lanes;
+  }
+  // After closing closedKey from a group, which member becomes active: the active one if it
+  // survives, else the right neighbor, else the left, else null.
+  function activeAfterClose(group, closedKey) {
+    var t = group.t, i = t.indexOf(closedKey);
+    if (i < 0 || group.active !== closedKey) return group.active;
+    if (t.length < 2) return null;
+    return i + 1 < t.length ? t[i + 1] : t[i - 1];
   }
   function registryFor(key) { for (var i = 0; i < REGISTRY.length; i++) if (REGISTRY[i].key === key) return REGISTRY[i]; return null; }
   // Rects of the OTHER open docked panels (for the drop-target hit test).
   function otherPanelRects(exceptKey) {
-    return REGISTRY.filter(function (e) { return e.key !== exceptKey && e.isOpen(); })
-      .map(function (e) { var r = e.panel.getBoundingClientRect(); return { key: e.key, side: e.getDock(), left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
+    function q(el, sel) { return (el && el.querySelector) ? el.querySelector(sel) : null; }
+    function hgt(el) { if (!el || !el.getBoundingClientRect) return 0; var b = el.getBoundingClientRect(); return (b.height !== undefined) ? b.height : (b.bottom - b.top); }
+    var out = [];
+    REGISTRY.forEach(function (e) {
+      if (e.key === exceptKey || !e.isOpen()) return;
+      var host = e.panel, tb, par = e.panel.parentNode;
+      if (par && par.classList && par.classList.contains('vp-tabgroup')) {
+        // Grouped member: its own title bar is hidden; the group's bar is the .vp-tabs strip.
+        // Report the visible (active) member as the whole wrapper; inactive members are display:none.
+        if (e.panel.classList.contains('vp-tab-inactive')) return;
+        host = par; tb = hgt(q(par, '.vp-tabs'));
+      } else tb = hgt(q(e.panel, '.vp-titlebar'));
+      var r = host.getBoundingClientRect();
+      out.push({ key: e.key, side: e.getDock(), left: r.left, top: r.top, right: r.right, bottom: r.bottom, tb: tb || 0 });
+    });
+    return out;
+  }
+  // Merge dragKey into relKey's tab group (pure model + re-layout); returns relKey's side or null.
+  function mergeTabs(dragKey, relKey) {
+    var rel = registryFor(relKey); if (!rel) return null;
+    var side = rel.getDock();
+    mergeIntoTab(side, dragKey, relKey);
+    replaceAllSides();
+    return side;
   }
 
   // ── Per-side stack containers (iTerm-style same-side splitting) ──────────────
@@ -102,7 +284,10 @@
   function stackSizeKey(side) { return 'viv.stack.' + side + '.size'; }
   function stackGrowKey(side) { return 'viv.stack.' + side + '.grows'; }
   function stackGrows(side) { try { return JSON.parse(lsGet(stackGrowKey(side), '{}')) || {}; } catch (e) { return {}; } }
-  function defaultSideSize(side) { return isVertSide(side) ? 320 : 440; }
+  // Per-lane cross-axis grow share (keyed by lane index; reset on structural change).
+  function stackLaneGrowKey(side) { return 'viv.stack.' + side + '.lanegrows'; }
+  function stackLaneGrows(side) { try { return JSON.parse(lsGet(stackLaneGrowKey(side), '{}')) || {}; } catch (e) { return {}; } }
+  function defaultSideSize(side) { return isVertSide(side) ? 320 : 360; }
 
   function ensureStack(side) {
     var s = STACKS[side];
@@ -122,30 +307,132 @@
     return s;
   }
 
-  // Re-place every OPEN panel docked on `side` into that side's stack, in persisted
-  // order, interleaving fresh sizer bars. A side with no open panels hides its
-  // (possibly non-empty, but all-hidden) container so it reserves no space.
-  function replaceSide(side) {
-    var mates = REGISTRY.filter(function (e) { return e.isOpen() && e.getDock() === side; });
-    mates.sort(function (a, b) { return orderIndex(side, a.key) - orderIndex(side, b.key) || String(a.key).localeCompare(b.key); });
-    var s = ensureStack(side);
-    if (!s) return;
-    // Drop stale sizers, then (re)attach panels in order with a sizer between each.
-    Array.prototype.slice.call(s.querySelectorAll(':scope > .vp-stack-sizer')).forEach(function (z) { z.remove(); });
-    var grows = stackGrows(side);
-    mates.forEach(function (e, i) {
+  // A lane filtered to OPEN panels. A tab group keeps only its open members: >=2 stay a
+  // group (active falls back to the first), exactly 1 collapses to a bare key, 0 vanishes.
+  // (Render-time only — persisted lanes are untouched.)
+  function filterLaneOpen(lane, openByKey) {
+    var out = [];
+    lane.forEach(function (it) {
+      if (typeof it === 'string') { if (openByKey[it]) out.push(it); return; }
+      var t = it.t.filter(function (k) { return openByKey[k]; });
+      if (t.length === 1) out.push(t[0]);
+      else if (t.length > 1) out.push({ t: t, active: t.indexOf(it.active) >= 0 ? it.active : t[0] });
+    });
+    return out;
+  }
+  function placePanel(e, side, mainFacing, grows) {
+    e.panel.dataset.dock = side;
+    e.panel.classList.toggle('vp-interior-lane', !mainFacing);   // hides the edge grip off the main-facing lane
+    e.panel.style.flex = '';   // let the CSS (flex:var(--vp-grow) 1 0 !important) drive it
+    e.panel.style.setProperty('--vp-grow', String(grows[e.key] > 0 ? grows[e.key] : 1));
+  }
+  function stripAct(chip, glyph, act, title, fn) {
+    var x = document.createElement('span');
+    x.className = 'vp-tab-' + act; x.dataset.tabAct = act; x.setAttribute('role', 'button');
+    x.setAttribute('title', title); x.setAttribute('aria-label', title); x.textContent = glyph;
+    x.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); fn(); });
+    chip.appendChild(x);
+  }
+  // Close one member: if it was active, hand active to a neighbor among the OPEN members first.
+  function closeTab(side, group, openByKey, k) {
+    var g = { t: group.t.filter(function (m) { return openByKey[m] || m === k; }), active: group.active };
+    var next = activeAfterClose(g, k);
+    if (next && next !== group.active) setActiveTab(side, next);
+    var e = openByKey[k]; if (e && e.close) e.close();
+  }
+  // A tab group: strip of one .vp-tab per member + the member panels. Inactive members are
+  // hidden by CSS class ONLY (never panel.hidden — isOpen() is !panel.hidden, so they stay open).
+  function renderTabGroup(side, group, openByKey, mainFacing, grows) {
+    var g = document.createElement('div');
+    g.className = 'vp-tabgroup'; g.dataset.side = side;
+    g.style.setProperty('--vp-grow', String(grows[group.t[0]] > 0 ? grows[group.t[0]] : 1));
+    var strip = document.createElement('div');
+    strip.className = 'vp-tabs'; strip.setAttribute('role', 'tablist');
+    g.appendChild(strip);
+    group.t.forEach(function (k) {
+      var e = openByKey[k], on = (k === group.active);
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'vp-tab' + (on ? ' active' : ''); b.dataset.key = k;
+      b.setAttribute('role', 'tab'); b.textContent = e.label || k;
+      b.addEventListener('click', function (ev) {
+        if (ev && ev.target && ev.target.closest && ev.target.closest('[data-tab-act]')) return;
+        if (e.didDrag && e.didDrag()) return;   // swallow the click that ends a chip drag
+        setActiveTab(side, k); replaceSide(side);
+      });
+      if (on && e.popout) stripAct(b, '\u2197', 'popout', 'Pop out', function () { e.popout(); });
+      stripAct(b, '\u00d7', 'close', 'Close tab', function () { closeTab(side, group, openByKey, k); });
+      if (e.addDragHandle) e.addDragHandle(b);   // chip drags the MEMBER through its own dock pipeline
+      strip.appendChild(b);
+    });
+    group.t.forEach(function (k) {
+      var e = openByKey[k];
+      placePanel(e, side, mainFacing, grows);
+      e.panel.classList.add('vp-in-tabgroup');
+      e.panel.classList.toggle('vp-tab-inactive', k !== group.active);
+      g.appendChild(e.panel);
+      if (e.onPlaced) e.onPlaced(side);
+    });
+    return g;
+  }
+  // One lane element from an already open-filtered lane (bare keys + group nodes).
+  function buildLaneEl(side, lane, openByKey, mainFacing, grows, laneGrow) {
+    var laneEl = document.createElement('div');
+    laneEl.className = 'vp-stack-lane'; laneEl.dataset.side = side;
+    laneEl.style.setProperty('--vp-lane-grow', String(laneGrow > 0 ? laneGrow : 1));
+    lane.forEach(function (it, i) {
       if (i > 0) {
         var z = document.createElement('div');
         z.className = 'vp-stack-sizer'; z.dataset.side = side;
-        s.appendChild(z); initSizer(z, side);
+        laneEl.appendChild(z); initSizer(z, side, false);   // main-axis: resizes panels in the lane
       }
-      e.panel.dataset.dock = side;
-      e.panel.style.flex = '';   // let the CSS (flex:var(--vp-grow) 1 0 !important) drive it
-      e.panel.style.setProperty('--vp-grow', String(grows[e.key] > 0 ? grows[e.key] : 1));
-      s.appendChild(e.panel);                     // moves it here from wherever it was
+      if (typeof it !== 'string') { laneEl.appendChild(renderTabGroup(side, it, openByKey, mainFacing, grows)); return; }
+      var e = openByKey[it];
+      placePanel(e, side, mainFacing, grows);
+      e.panel.classList.remove('vp-in-tabgroup', 'vp-tab-inactive');
+      laneEl.appendChild(e.panel);                    // moves it here from wherever it was
       if (e.onPlaced) e.onPlaced(side);
     });
-    s.hidden = !mates.length;
+    return laneEl;
+  }
+
+  // Re-place every OPEN panel docked on `side` into that side's stack as LANES, in
+  // persisted order, interleaving fresh within-lane sizers and between-lane sizers.
+  // A side with no open panels hides its container so it reserves no space.
+  function replaceSide(side) {
+    var openByKey = {};
+    REGISTRY.forEach(function (e) { if (e.isOpen() && e.getDock() === side) openByKey[e.key] = e; });
+    // Persisted lanes, filtered to open panels; any freshly-docked open panel not yet
+    // in a lane joins the last lane (or a first lane if none).
+    var lanes = sideLanes(side).map(function (l) { return filterLaneOpen(l, openByKey); })
+                               .filter(function (l) { return l.length; });
+    var placed = {}; lanes.forEach(function (l) { l.forEach(function (it) { laneItemKeys(it).forEach(function (k) { placed[k] = 1; }); }); });
+    Object.keys(openByKey).forEach(function (k) { if (!placed[k]) { if (!lanes.length) lanes.push([]); lanes[lanes.length - 1].push(k); } });
+
+    var s = ensureStack(side);
+    if (!s) return;
+    // Tear down the prior lane/sizer wrappers WITHOUT detaching panel nodes: reparent
+    // every panel back onto `s` first (so clearing wrappers never drops one), then drop
+    // the empty wrappers. Hidden same-side panels stay as direct (hidden) children of s.
+    Array.prototype.slice.call(s.querySelectorAll('.vp-dockable')).forEach(function (p) { s.appendChild(p); });
+    Array.prototype.slice.call(s.querySelectorAll(':scope > .vp-stack-lane, :scope > .vp-lane-sizer')).forEach(function (el) { el.remove(); });
+    var grows = stackGrows(side), laneGrows = stackLaneGrows(side);
+    lanes.forEach(function (lane, li) {
+      // Only ONE lane per side touches the main content area — that lane's panels
+      // carry the side-edge grip (resize the whole side). Interior lanes would put
+      // their edge grip right next to the lane sizer (two bars, two meanings), so
+      // they hide it and rebalance via the lane sizer instead. Lanes flow in DOM
+      // order (row/column, not reversed): main-facing is lane 0 for right/bottom
+      // (main is to the left/above), the last lane for left/top.
+      var mainFacing = (side === 'right' || side === 'bottom') ? (li === 0) : (li === lanes.length - 1);
+      if (li > 0) {
+        var lz = document.createElement('div');
+        lz.className = 'vp-lane-sizer'; lz.dataset.side = side;
+        s.appendChild(lz); initSizer(lz, side, true);     // cross-axis: resizes lanes
+      }
+      var laneEl = buildLaneEl(side, lane, openByKey, mainFacing, grows, laneGrows[li]);
+      s.appendChild(laneEl);
+    });
+    s.hidden = !lanes.length;
   }
   function replaceAllSides() { ['left', 'right', 'top', 'bottom'].forEach(replaceSide); }
 
@@ -153,39 +440,93 @@
   function persistGrows(side) {
     var o = stackGrows(side);
     REGISTRY.forEach(function (e) {
-      if (e.isOpen() && e.getDock() === side) o[e.key] = parseFloat(e.panel.style.getPropertyValue('--vp-grow')) || 1;
+      if (!(e.isOpen() && e.getDock() === side)) return;
+      // A tab-group member's share lives on its .vp-tabgroup wrapper (the sizer drags the wrapper).
+      var host = (e.panel.parentNode && e.panel.parentNode.classList && e.panel.parentNode.classList.contains('vp-tabgroup')) ? e.panel.parentNode : e.panel;
+      o[e.key] = parseFloat(host.style.getPropertyValue('--vp-grow')) || 1;
     });
     try { localStorage.setItem(stackGrowKey(side), JSON.stringify(o)); } catch (ex) { /* private mode */ }
   }
 
-  // Drag a .vp-stack-sizer to transfer flex-grow between the panel before it and the
-  // panel after it (the two it separates), keeping their combined share constant.
-  function initSizer(z, side) {
-    var vert = isVertSide(side);   // top/bottom band → row → drag horizontally (x); left/right column → drag vertically (y)
+  // Persist the live cross-axis grow of each lane on `side` (keyed by lane index;
+  // index-based, so a structural change (added/removed lane) resets the ratios).
+  function persistLaneGrows(side) {
+    var s = STACKS[side]; if (!s) return;
+    var o = {};
+    Array.prototype.slice.call(s.querySelectorAll(':scope > .vp-stack-lane')).forEach(function (laneEl, i) {
+      o[i] = parseFloat(laneEl.style.getPropertyValue('--vp-lane-grow')) || 1;
+    });
+    try { localStorage.setItem(stackLaneGrowKey(side), JSON.stringify(o)); } catch (ex) { /* private mode */ }
+  }
+
+  // Drag a sizer to transfer flex-grow between the two siblings it separates, keeping
+  // their combined share constant. A within-lane sizer (cross=false) moves --vp-grow
+  // between two PANELS along the lane's main axis; a between-lane sizer (cross=true)
+  // moves --vp-lane-grow between two LANES along the side's cross axis.
+  function initSizer(z, side, cross) {
+    // Panel sizer drags the side's main axis (vertical for left/right); a lane sizer
+    // drags the cross axis (horizontal for left/right).
+    var dragVertical = cross ? isVertSide(side) : !isVertSide(side);
+    var growVar = cross ? '--vp-lane-grow' : '--vp-grow';
     z.addEventListener('mousedown', function (ev) {
       if (ev.button !== undefined && ev.button !== 0) return;
       var prev = z.previousElementSibling, next = z.nextElementSibling;
       if (!prev || !next) return;
       ev.preventDefault();
-      document.body.classList.add('vp-dragging');
+      document.body.classList.add('vp-dragging'); z.classList.add('dragging');
       var rp = prev.getBoundingClientRect(), rn = next.getBoundingClientRect();
-      var sizeP = vert ? rp.width : rp.height;
-      var total = sizeP + (vert ? rn.width : rn.height);
-      var gP = parseFloat(prev.style.getPropertyValue('--vp-grow')) || 1, gN = parseFloat(next.style.getPropertyValue('--vp-grow')) || 1, gSum = gP + gN;
-      var start = vert ? ev.clientX : ev.clientY;
+      var sizeP = dragVertical ? rp.height : rp.width;
+      var total = sizeP + (dragVertical ? rn.height : rn.width);
+      var gP = parseFloat(prev.style.getPropertyValue(growVar)) || 1, gN = parseFloat(next.style.getPropertyValue(growVar)) || 1, gSum = gP + gN;
+      var start = dragVertical ? ev.clientY : ev.clientX;
       function move(m) {
-        var d = (vert ? m.clientX : m.clientY) - start;
+        var d = (dragVertical ? m.clientY : m.clientX) - start;
         var frac = Math.max(0.1, Math.min(0.9, (sizeP + d) / total));
-        prev.style.setProperty('--vp-grow', String(gSum * frac));
-        next.style.setProperty('--vp-grow', String(gSum * (1 - frac)));
+        prev.style.setProperty(growVar, String(gSum * frac));
+        next.style.setProperty(growVar, String(gSum * (1 - frac)));
       }
       function up() {
-        document.body.classList.remove('vp-dragging');
+        document.body.classList.remove('vp-dragging'); z.classList.remove('dragging');
         document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
-        persistGrows(side);
+        if (cross) persistLaneGrows(side); else persistGrows(side);
         REGISTRY.forEach(function (e) { if (e.isOpen() && e.getDock() === side && e.syncVars) e.syncVars(); });
       }
       document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+    });
+    // Shared grip treatment so a split sizer looks + behaves like an edge grip:
+    // the same accent bar, keyboard focus + arrow-key nudge, and double-click to even
+    // the split. (A split sizer sits between two open panels, so there is no
+    // collapse/expand here — that lives on the edge grip.)
+    z.classList.add('vp-grip');
+    if (dragVertical) z.classList.add('vp-grip-h');   // horizontal bar (row-resize)
+    z.setAttribute('role', 'separator');
+    z.setAttribute('aria-orientation', dragVertical ? 'horizontal' : 'vertical');
+    z.setAttribute('aria-label', cross ? 'Resize columns' : 'Resize panels');
+    z.title = 'Drag to resize · double-click to even';
+    z.tabIndex = 0;
+    function splitEnds() {
+      var prev = z.previousElementSibling, next = z.nextElementSibling;
+      if (!prev || !next) return null;
+      var gP = parseFloat(prev.style.getPropertyValue(growVar)) || 1,
+          gN = parseFloat(next.style.getPropertyValue(growVar)) || 1;
+      return { prev: prev, next: next, gP: gP, gN: gN, gSum: gP + gN };
+    }
+    function splitCommit(e, frac) {
+      e.prev.style.setProperty(growVar, String(e.gSum * frac));
+      e.next.style.setProperty(growVar, String(e.gSum * (1 - frac)));
+      if (cross) persistLaneGrows(side); else persistGrows(side);
+      REGISTRY.forEach(function (r) { if (r.isOpen() && r.getDock() === side && r.syncVars) r.syncVars(); });
+    }
+    z.addEventListener('dblclick', function (ev) {
+      ev.preventDefault(); var e = splitEnds(); if (e) splitCommit(e, 0.5);   // even the split
+    });
+    z.addEventListener('keydown', function (k) {
+      var inc = dragVertical ? { ArrowDown: 1, ArrowUp: -1 } : { ArrowRight: 1, ArrowLeft: -1 };
+      if (inc[k.key] === undefined) return;
+      k.preventDefault();
+      var e = splitEnds(); if (!e) return;
+      var frac = Math.max(0.1, Math.min(0.9, e.gP / e.gSum + inc[k.key] * (k.shiftKey ? 0.1 : 0.04)));
+      splitCommit(e, frac);
     });
   }
 
@@ -217,9 +558,26 @@
 
     // Collapse the panel to a thin edge strip (body hidden, a small expand handle
     // shown via CSS .vp-collapsed); expand restores it. State is persisted.
+    var COLLAPSED_PX = 16;   // thin edge strip width/height when collapsed
     function setCollapsed(c, persist) {
       collapsed = !!c;
       panel.classList.toggle('vp-collapsed', collapsed);
+      // The per-side stack owns the OUTER size (its width/height is set inline by
+      // the resize drag and by ensureStack). The .vp-collapsed CSS shrinks only the
+      // PANEL to a 16px strip — so without also shrinking the stack, a panel that
+      // had a drag width collapses into a 16px strip sitting inside a still-wide
+      // stack, i.e. a wide blank gap. Shrink the stack to the strip on collapse, and
+      // restore its persisted size on expand.
+      var st = STACKS[dock];
+      if (st) {
+        var axis = isVertical(dock) ? 'height' : 'width';
+        if (collapsed) {
+          st.style.setProperty(axis, COLLAPSED_PX + 'px');
+        } else {
+          var n = parseInt(lsGet(stackSizeKey(dock), ''), 10);
+          st.style.setProperty(axis, (n > 0 ? n : defaultSideSize(dock)) + 'px');
+        }
+      }
       if (persist) lsSet(K.collapsed, collapsed ? '1' : '0');
       syncVars();
       if (opts.onCollapse) opts.onCollapse(collapsed);
@@ -276,15 +634,38 @@
       if (isOpen()) { place(zone); syncVars(); }
       if (opts.onDock) opts.onDock(zone);
     }
-    // Insert this panel on `side` before/after `relKey` (reorder / co-dock from a drag).
+    // Insert this panel INTO relKey's lane, before/after relKey (stack in the same
+    // column / row — reorder / co-dock from a drag). Other lanes are preserved.
     function insertRelativeTo(side, relKey, after) {
       if (!isAllowed(side)) return;
       dock = side; lsSet(K.dock, side);
       dropFromAllSides(key, side);
-      var ks = sideKeys(side).filter(function (k) { return k !== key; });
-      var at = ks.indexOf(relKey); if (at < 0) at = ks.length - 1;
-      ks.splice(after ? at + 1 : at, 0, key);
-      setSideKeys(side, ks);
+      removeFromSide(side, key);
+      var ls = insertKeyRelative(sideLanes(side), relKey, key, after);
+      setSideLanes(side, ls);
+      if (!isOpen()) setOpen(true); else { replaceAllSides(); syncVars(); }
+      if (opts.onDock) opts.onDock(side);
+    }
+    // Place this panel in a NEW lane (column on left/right, row on top/bottom) before/
+    // after relKey's lane — "dock beside" an already-docked panel.
+    function splitLane(side, relKey, after) {
+      if (!isAllowed(side)) return;
+      dock = side; lsSet(K.dock, side);
+      dropFromAllSides(key, side);
+      removeFromSide(side, key);
+      var ls = sideLanes(side);
+      var li = laneOf(side, relKey); if (li < 0) li = ls.length - 1;
+      ls.splice(after ? li + 1 : li, 0, [key]);
+      setSideLanes(side, ls);
+      if (!isOpen()) setOpen(true); else { replaceAllSides(); syncVars(); }
+      if (opts.onDock) opts.onDock(side);
+    }
+    // Merge this panel into relKey's tab (group), docking on relKey's side.
+    function tabWith(relKey) {
+      var rel = registryFor(relKey); if (!rel || rel.key === key) return;
+      var side = rel.getDock(); if (!isAllowed(side)) return;
+      dock = side; lsSet(K.dock, side);
+      mergeTabs(key, relKey);
       if (!isOpen()) setOpen(true); else { replaceAllSides(); syncVars(); }
       if (opts.onDock) opts.onDock(side);
     }
@@ -294,15 +675,15 @@
       var aSide = dock, bSide = other.getDock();
       if (!isAllowed(bSide) || !other.allows(aSide)) return;    // respect each panel's dock limits
       var aSize = lsGet(stackSizeKey(aSide), ''), bSize = other.sizeStr(bSide);
-      // Exchange order slots: put this where other was, and vice versa.
+      // Exchange order slots IN PLACE — relabel the two keys within the lane
+      // structure so a multi-lane (column/row) layout is preserved on swap.
       if (aSide === bSide) {
-        var ks = sideKeys(aSide), ia = ks.indexOf(key), ib = ks.indexOf(otherKey);
-        if (ia >= 0 && ib >= 0) { ks[ia] = otherKey; ks[ib] = key; setSideKeys(aSide, ks); }
+        setSideLanes(aSide, sideLanes(aSide).map(function (l) {
+          return l.map(function (k) { return k === key ? otherKey : (k === otherKey ? key : k); });
+        }));
       } else {
-        var a = sideKeys(aSide), b = sideKeys(bSide);
-        var ia2 = a.indexOf(key), ib2 = b.indexOf(otherKey);
-        if (ia2 >= 0) a[ia2] = otherKey; if (ib2 >= 0) b[ib2] = key;
-        setSideKeys(aSide, a); setSideKeys(bSide, b);
+        setSideLanes(aSide, sideLanes(aSide).map(function (l) { return l.map(function (k) { return k === key ? otherKey : k; }); }));
+        setSideLanes(bSide, sideLanes(bSide).map(function (l) { return l.map(function (k) { return k === otherKey ? key : k; }); }));
       }
       // Exchange sides + sizes.
       dock = bSide; lsSet(K.dock, bSide); if (bSize !== '') lsSet(stackSizeKey(bSide), bSize);
@@ -365,10 +746,12 @@
         // toolbar (dragging one must change zoom, not re-dock the panel). Buttons,
         // links, inputs, selects, textareas, labels and editable regions all keep
         // their own interactions.
-        if (ev.target.closest && ev.target.closest(
-            'button, a[href], input, select, textarea, label, [role="slider"], [contenteditable=""], [contenteditable="true"]')) return;
+        // A tab chip IS a button and is itself the handle; only its nested ×/↗ ([data-tab-act]) are excluded.
+        var _ic = ev.target.closest && ev.target.closest(
+            'button, a[href], input, select, textarea, label, [role="slider"], [contenteditable=""], [contenteditable="true"], [data-tab-act]');
+        if (_ic && _ic !== handle) return;
         ev.preventDefault();   // don't begin a native text selection from the drag handle
-        var x0 = ev.clientX, y0 = ev.clientY, ghost = null, zones = null, insEl = null, swapEl = null;
+        var x0 = ev.clientX, y0 = ev.clientY, ghost = null, zones = null, insEl = null, lblEl = null;
         var target = null, panels = null, active = false;
         function mk() {
           ghost = document.createElement('div');
@@ -378,8 +761,8 @@
             return '<div class="vp-zone vp-zone-' + z + '" data-zone="' + z + '"><span>Dock ' + z + '</span></div>';
           }).join('');
           insEl = document.createElement('div'); insEl.className = 'vp-insert-line'; insEl.hidden = true;
-          swapEl = document.createElement('div'); swapEl.className = 'vp-swap-hi'; swapEl.hidden = true; swapEl.innerHTML = '<span>swap</span>';
-          document.body.appendChild(zones); document.body.appendChild(insEl); document.body.appendChild(swapEl); document.body.appendChild(ghost);
+          lblEl = document.createElement('div'); lblEl.className = 'vp-drop-label'; lblEl.hidden = true;   // says what the drop does
+          document.body.appendChild(zones); document.body.appendChild(insEl); document.body.appendChild(lblEl); document.body.appendChild(ghost);
         }
         function rectFor(k) { for (var i = 0; i < panels.length; i++) if (panels[i].key === k) return panels[i]; return null; }
         function render() {
@@ -387,19 +770,46 @@
           Array.prototype.forEach.call(zones.children, function (z) {
             z.classList.toggle('on', !!target && target.kind === 'edge' && z.getAttribute('data-zone') === target.side);
           });
-          insEl.hidden = !(target && target.kind === 'insert');
-          swapEl.hidden = !(target && target.kind === 'swap');
-          if (target && target.kind === 'insert') {
+          var showInd = !!(target && (target.kind === 'insert' || target.kind === 'split'));
+          var showTab = !!(target && target.kind === 'tab' && rectFor(target.relKey));
+          insEl.hidden = !(showInd || showTab); lblEl.hidden = !(showInd || showTab);
+          if (showTab) {
+            // Highlight the target's title-bar band (the tab drop zone) and say "Tab".
+            var tr = rectFor(target.relKey);
+            insEl.style.cssText = 'left:' + tr.left + 'px;top:' + tr.top + 'px;width:' + (tr.right - tr.left) + 'px;height:' + Math.max(tr.tb, 4) + 'px;opacity:.45;';
+            lblEl.textContent = 'Tab';
+            var tcx = (tr.left + tr.right) / 2, tcy = tr.top + Math.max(tr.tb, 4) / 2;
+            lblEl.style.cssText = 'left:' + Math.round(tcx) + 'px;top:' + Math.round(tcy) + 'px;';
+          }
+          if (showInd) {
             var r = rectFor(target.relKey); if (r) {
               var vert = (target.side === 'left' || target.side === 'right');
-              if (vert) { var yy = target.after ? r.bottom : r.top;
-                insEl.style.cssText = 'left:' + r.left + 'px;top:' + (yy - 2) + 'px;width:' + (r.right - r.left) + 'px;height:4px;'; }
+              // 'insert' = stack in the lane → a line along the MAIN-axis edge;
+              // 'split' = a new lane beside the panel → a line along the CROSS-axis edge.
+              var horizLine = (target.kind === 'insert') ? vert : !vert;   // full-width bar vs full-height bar
+              var lx, ly;
+              if (horizLine) { var yy = target.after ? r.bottom : r.top;
+                insEl.style.cssText = 'left:' + r.left + 'px;top:' + (yy - 2) + 'px;width:' + (r.right - r.left) + 'px;height:4px;';
+                lx = (r.left + r.right) / 2; ly = yy; }
               else { var xx = target.after ? r.right : r.left;
-                insEl.style.cssText = 'left:' + (xx - 2) + 'px;top:' + r.top + 'px;width:4px;height:' + (r.bottom - r.top) + 'px;'; }
-            }
-          } else if (target && target.kind === 'swap') {
-            var s = rectFor(target.otherKey); if (s) {
-              swapEl.style.cssText = 'left:' + s.left + 'px;top:' + s.top + 'px;width:' + (s.right - s.left) + 'px;height:' + (s.bottom - s.top) + 'px;';
+                insEl.style.cssText = 'left:' + (xx - 2) + 'px;top:' + r.top + 'px;width:4px;height:' + (r.bottom - r.top) + 'px;';
+                lx = xx; ly = (r.top + r.bottom) / 2; }
+              // Label says exactly what the drop will do.
+              var txt = (target.kind === 'split')
+                ? (vert ? 'New column' : 'New row')
+                : (vert ? (target.after ? 'Stack below' : 'Stack above')
+                        : (target.after ? 'Stack right' : 'Stack left'));
+              lblEl.textContent = txt;
+              lblEl.style.cssText = 'left:' + Math.round(lx) + 'px;top:' + Math.round(ly) + 'px;';
+              // The label is centered on (lx,ly) via translate(-50%,-50%), so a
+              // line along a panel edge near the viewport border pushes half the
+              // pill off-screen — "Stack above" / "Stack below" (and the left/right
+              // variants) got clipped every time. Clamp the center so the whole
+              // pill stays on-screen (measure now; it's already visible).
+              var _lb = lblEl.getBoundingClientRect(), _m = 6;
+              var _cx = Math.min(Math.max(lx, _lb.width / 2 + _m), innerWidth - _lb.width / 2 - _m);
+              var _cy = Math.min(Math.max(ly, _lb.height / 2 + _m), innerHeight - _lb.height / 2 - _m);
+              lblEl.style.left = Math.round(_cx) + 'px'; lblEl.style.top = Math.round(_cy) + 'px';
             }
           }
         }
@@ -407,7 +817,9 @@
           target = C.dropTarget(mx, my, innerWidth, innerHeight, panels);
           // Honor this panel's dock limits (e.g. graph forbids 'top').
           if (target && target.kind === 'edge' && !isAllowed(target.side)) target = null;
-          if (target && (target.kind === 'insert') && !isAllowed(target.side)) target = null;
+          if (target && (target.kind === 'insert' || target.kind === 'split') && !isAllowed(target.side)) target = null;
+          // A tab target carries no side: validate the destination side of the target panel.
+          if (target && target.kind === 'tab') { var _rel = registryFor(target.relKey); if (!_rel || !isAllowed(_rel.getDock())) target = null; }
         }
         function move(m) {
           if (!active) { if (Math.hypot(m.clientX - x0, m.clientY - y0) < THRESH) return; active = true; panels = otherPanelRects(key); mk(); document.body.classList.add('vp-dragging'); }
@@ -419,12 +831,13 @@
           document.removeEventListener('pointercancel', cancel, true); window.removeEventListener('blur', cancel);
           document.removeEventListener('keydown', keyf, true);
           if (!active) return;
-          document.body.classList.remove('vp-dragging'); ghost.remove(); zones.remove(); insEl.remove(); swapEl.remove();
+          document.body.classList.remove('vp-dragging'); ghost.remove(); zones.remove(); insEl.remove(); lblEl.remove();
           justDragged = true; setTimeout(function () { justDragged = false; }, 0);   // swallow the click after a drag
           if (commit && target) {
             if (target.kind === 'edge') { dockTo(target.side, true); if (!isOpen()) setOpen(true); }
             else if (target.kind === 'insert') { insertRelativeTo(target.side, target.relKey, target.after); }
-            else if (target.kind === 'swap') { swapWith(target.otherKey); }
+            else if (target.kind === 'split') { splitLane(target.side, target.relKey, target.after); }
+            else if (target.kind === 'tab') { tabWith(target.relKey); }
           }
         }
         // The release position is authoritative (a fast flick may end far from the last move).
@@ -448,6 +861,12 @@
     function initResize() {
       var h = typeof opts.resizeHandle === 'string' ? document.getElementById(opts.resizeHandle) : opts.resizeHandle;
       if (!h) return;
+      // Guarantee BOTH the positioning class (.vp-resize: absolute, on the panel's
+      // main-facing edge) and the shared appearance (.vp-grip). The engine owns this
+      // so an edge grip works regardless of what the template named its handle div —
+      // a panel that still ships a bespoke handle class (e.g. after a merge where the
+      // vp-resize rename didn't reach every div) is no longer left unpositioned.
+      h.classList.add('vp-resize', 'vp-grip');
       h.addEventListener('mousedown', function (ev) {
         ev.preventDefault(); h.classList.add('dragging'); document.body.classList.add('vp-dragging');
         var st = STACKS[dock] || panel;
@@ -458,11 +877,15 @@
                   : dock === 'right' ? r0.right - m.clientX
                   : dock === 'top' ? m.clientY - r0.top
                   : r0.bottom - m.clientY;                              // bottom
-          // Drag the resize edge toward the dock edge, past the threshold, to
-          // collapse to a thin strip; drag back out to expand (solo panels only).
+          // Standard dockable feel: a panel resizes down to a usable MINIMUM and
+          // then RESISTS — it does not shrink into an unusable sliver. Collapse to a
+          // thin strip is a deliberate act: shove the edge past COLLAPSE_AT (to within
+          // ~48px of the dock edge), well inside the min, so a normal resize can't
+          // trip it by accident; drag back out to expand (solo panels only).
           if (canCollapse && raw < COLLAPSE_AT) { if (!collapsed) setCollapsed(true); return; }
           if (collapsed) setCollapsed(false);
-          var px = C.clampDock(dock, raw, innerWidth, innerHeight);
+          var MIN_OPEN = isVertical(dock) ? 120 : 160;   // below this we resist, not sliver
+          var px = C.clampDock(dock, raw < MIN_OPEN ? MIN_OPEN : raw, innerWidth, innerHeight);
           if (STACKS[dock]) STACKS[dock].style.setProperty(isVertical(dock) ? 'height' : 'width', px + 'px');
         }
         function up() {
@@ -476,6 +899,38 @@
         }
         document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
       });
+
+      // The same resize without a drag. Double-click toggles the side between its
+      // remembered size and WIDE (60% of the window); with the grip focused, the arrow
+      // keys step it (Shift: bigger steps). Same clamp and persistence as the drag.
+      var WIDE = 0.6;
+      function sideSize() { var r = (STACKS[dock] || panel).getBoundingClientRect(); return isVertical(dock) ? r.height : r.width; }
+      function setSideSize(raw) {
+        if (!STACKS[dock]) return;
+        if (collapsed) setCollapsed(false);
+        var MIN_OPEN = isVertical(dock) ? 120 : 160;
+        var px = C.clampDock(dock, Math.max(MIN_OPEN, Math.round(raw)), innerWidth, innerHeight);
+        STACKS[dock].style.setProperty(isVertical(dock) ? 'height' : 'width', px + 'px');
+        lsSet(K.collapsed, '0'); lsSet(stackSizeKey(dock), String(px));
+        syncVars(); if (opts.onResize) opts.onResize();
+      }
+      h.addEventListener('dblclick', function (ev) {
+        ev.preventDefault();
+        var wide = (isVertical(dock) ? innerHeight : innerWidth) * WIDE;
+        var now = sideSize();
+        if (now < wide - 8) { h.dataset.vpRestore = String(Math.round(now)); setSideSize(wide); }
+        else setSideSize(Number(h.dataset.vpRestore) || defaultSideSize(dock));
+      });
+      h.addEventListener('keydown', function (k) {
+        var GROW = { left: 'ArrowRight', right: 'ArrowLeft', top: 'ArrowDown', bottom: 'ArrowUp' };
+        var SHRINK = { left: 'ArrowLeft', right: 'ArrowRight', top: 'ArrowUp', bottom: 'ArrowDown' };
+        var step = k.shiftKey ? 80 : 20;
+        if (k.key === GROW[dock]) { k.preventDefault(); setSideSize(sideSize() + step); }
+        else if (k.key === SHRINK[dock]) { k.preventDefault(); setSideSize(sideSize() - step); }
+      });
+      function orient() { h.setAttribute('aria-orientation', isVertical(dock) ? 'horizontal' : 'vertical'); }
+      orient();
+      h.addEventListener('focus', orient);   // the panel may have moved sides since
     }
 
     // Set this panel's side + the side's persisted outer size in one step (swap).
@@ -485,11 +940,25 @@
     }
     // Register so sibling panels' drags can see + reorder/swap this one.
     REGISTRY.push({
-      key: key, panel: panel,
+      key: key, panel: panel, label: opts.label || key,
       getDock: function () { return dock; },
       isOpen: isOpen, allows: isAllowed, syncVars: syncVars,
       sizeStr: function (side) { return lsGet(stackSizeKey(side), ''); },
       setSideAndSize: setSideAndSize,
+      // Route-aware panel switching: the hash route this panel is the primary tool
+      // for (e.g. 'investigations'). On navigation to an owned page the dock engine
+      // OPENS that page's panel and CLOSES the sibling page-panels (see routeSwitch).
+      route: opts.route || null,
+      popout: typeof opts.popout === 'function' ? opts.popout : null,
+      addDragHandle: function (el) { if (el && !el._vpDragBound) { el._vpDragBound = true; initDrag(el); } },
+      didDrag: function () { return justDragged; },
+      open: function () { setOpen(true); },
+      close: function () { setOpen(false); },
+      // Public discovery fields (read by VivPanelDock.panels()).
+      label: opts.label || key,
+      icon: opts.ghostIcon || '',
+      launcher: opts.launcher || null,
+      setOpen: function (o) { setOpen(!!o); },
     });
     panel.classList.add('vp-dockable');
     panel.dataset.vpKey = key;
@@ -520,10 +989,33 @@
       if (el) initDrag(el);
     });
     initResize();
+    // A collapsed panel is a 16px strip that is easy to wedge — especially when it
+    // shares a side with another panel, where drag-to-expand (solo-only) does not
+    // apply and the strip's grip is nearly impossible to grab. Make the whole strip
+    // click-to-expand so ANY panel (core or plugin) is always recoverable, no grip
+    // hunting required. Guarded on `collapsed`, so an expanded panel's content clicks
+    // pass through untouched; the titlebar × / pop-out stopPropagation, so they win.
+    panel.addEventListener('click', function (ev) {
+      if (collapsed && !justDragged) { ev.stopPropagation(); setCollapsed(false, true); }
+    });
     if (window.ResizeObserver) { var ro = new ResizeObserver(syncVars); ro.observe(panel); }
     window.addEventListener('resize', function () { if (isOpen()) ensureStack(dock); syncVars(); });
 
-    setOpen(lsGet(K.open, '0') === '1');            // render the initial open/closed state
+    // Render the initial open/closed state. On a phone every dockable panel is a
+    // full-screen sheet over the content (responsive.css), so a remembered "open"
+    // from an earlier desktop visit (localStorage is shared across every
+    // github.io/<repo>/ site) must NOT restore: it would land the user on an empty
+    // sheet, flip the bottom nav to that panel and squeeze the top bar into a
+    // sliver. Start closed and leave the stored desktop preference untouched.
+    var phoneStart = false;
+    try { phoneStart = !!(window.matchMedia && window.matchMedia('(max-width:640px)').matches); } catch (e) { /* ignore */ }
+    if (phoneStart) {
+      var storedOpen = lsGet(K.open, '0');
+      setOpen(false);
+      lsSet(K.open, storedOpen);
+    } else {
+      setOpen(lsGet(K.open, '0') === '1');
+    }
 
     return {
       open: function () { setOpen(true); },
@@ -582,39 +1074,101 @@
     var tries = 0;
     (function openWhenReady() {
       if (kind === 'chat' && typeof window._openAiPanel === 'function') { window._openAiPanel(); return; }
-      if (kind === 'graph' && typeof window._openGraphPanel === 'function') {
-        // Render the investigation's graph first (a fresh popout has none open),
-        // then host the RENDERED graph in the panel. Opening the panel before the
-        // DAG renders hosts an empty node, and the async detail render then rebuilds
-        // #investigation-dag-fs inline — leaving the popout blank. So wait for the
-        // DAG nodes to appear, then relocate it into the panel.
-        var ginv = p.get('investigation');
-        if (ginv && typeof window._openInvestigationDetail === 'function') {
-          try { window._openInvestigationDetail(ginv); } catch (e) { /* ignore */ }
-          var gt = 0;
-          (function openGraphWhenRendered() {
-            var fs = document.getElementById('investigation-dag-fs');
-            var ready = fs && fs.querySelector('.aig-node, [data-study-name], [data-aig-node]');
-            if (ready || gt++ > 100) { window._openGraphPanel(); return; }
-            setTimeout(openGraphWhenRendered, 60);
-          })();
-        } else {
-          window._openGraphPanel();
-        }
-        return;
-      }
       if (kind === 'studies' && typeof window._openStudiesPanel === 'function') { window._openStudiesPanel(); return; }
+      if (kind === 'registry' && typeof window._openRegistryPanel === 'function') { window._openRegistryPanel(); return; }
+      if (kind === 'cycle' && typeof window._openCyclePanel === 'function') { window._openCyclePanel(); return; }
       if (kind === 'code' && window.ProcessCode) {
         var addr = p.get('address'), comp = p.get('composite');
         if (addr) window.ProcessCode.open(addr);
         else if (comp) window.ProcessCode.openComposite({ id: comp, module: p.get('module') || '', source_path: p.get('source_path') || '' });
         return;
       }
+      // Fallback (non-core kinds only): a registered page/plugin surface routes through
+      // viv-surface. Only stop polling if it actually rehydrated; else keep trying.
+      if (['chat', 'studies', 'registry', 'cycle', 'code'].indexOf(kind) < 0 &&
+          window.VivSurface && typeof VivSurface.initPopout === 'function') {
+        try { if (VivSurface.initPopout()) return; } catch (e) { /* keep polling */ }
+      }
       if (++tries < 60) setTimeout(openWhenReady, 50);
     })();
   }
 
-  global.VivPanelDock = { make: make, popout: popout, initPopout: initPopout };
+  // ── Route-aware panel switching ─────────────────────────────────────────────
+  // When the SPA route changes (hashchange) to a page that a tool panel is the
+  // primary tool for, that panel OPENS and the sibling page-panels CLOSE — so the
+  // Investigations page shows Studies, the Modules/Process page shows Registry, and
+  // you never carry one page's tool onto another. A page no panel owns is a no-op:
+  // panels are left exactly as the user left them. You can still open any tool
+  // manually; the next navigation to an owned page re-asserts the default. Skipped
+  // in a pop-out window and on phones (panels are full-screen sheets there).
+  function routeFromHash() {
+    try {
+      var h = (global.location && global.location.hash) || '';
+      return h.replace(/^#/, '').split(/[?&]/)[0];
+    } catch (e) { return ''; }
+  }
+  function inPopoutOrMobile() {
+    try {
+      if (typeof document !== 'undefined' && document.body && document.body.classList
+          && document.body.classList.contains('viv-popout')) return true;
+    } catch (e) { /* ignore */ }
+    try {
+      if (global.matchMedia && global.matchMedia('(max-width:640px)').matches) return true;
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+  // Pure: open the panel that owns currentRoute and bring it to the front; a sibling
+  // page-panel that is TABBED into a group is left in place (navigation just switches
+  // the active tab, never closes a grouped panel), while an un-grouped sibling still
+  // closes so you don't carry one page's floating tool onto another. A route no
+  // registered panel owns is a no-op (panels are left exactly as the user left them).
+  function routeSwitch(entries, currentRoute) {
+    entries = entries || [];
+    var owned = false;
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i] && entries[i].route && entries[i].route === currentRoute) { owned = true; break; }
+    }
+    if (!owned) return;
+    entries.forEach(function (e) {
+      if (!e || !e.route || typeof e.isOpen !== 'function') return;
+      var side = (typeof e.getDock === 'function') ? e.getDock() : null;
+      if (e.route === currentRoute) {
+        if (!e.isOpen() && typeof e.open === 'function') e.open();
+        // Bring it to the front of its tab group (if any) so the route's tool shows.
+        if (side && groupOf(side, e.key)) { setActiveTab(side, e.key); replaceSide(side); }
+      } else if (e.isOpen() && typeof e.close === 'function') {
+        // A tabbed sibling stays open as an inactive tab — don't close it.
+        if (side && groupOf(side, e.key)) return;
+        e.close();
+      }
+    });
+  }
+  function onHashChange(evt, entriesOverride) {
+    if (inPopoutOrMobile()) return;
+    routeSwitch(entriesOverride || REGISTRY, routeFromHash());
+  }
+  if (global.addEventListener) global.addEventListener('hashchange', onHashChange);
+
+  global.VivPanelDock = {
+    make: make, popout: popout, initPopout: initPopout,
+    // Runtime discovery: one plain object per registered panel (registration order).
+    panels: function () {
+      return REGISTRY.map(function (e) {
+        return { key: e.key, label: e.label, icon: e.icon, panel: e.panel,
+                 launcher: e.launcher, isOpen: e.isOpen, setOpen: e.setOpen };
+      });
+    },
+    _onHashChange: onHashChange, _routeSwitch: routeSwitch,
+    _laneItemKeys: laneItemKeys, _sideLanes: sideLanes, _groupOf: groupOf, _mergeIntoTab: mergeIntoTab,
+    _renderLaneForTest: function (side, lane, openByKey) { return buildLaneEl(side, filterLaneOpen(lane, openByKey), openByKey, true, {}, 1); },
+    _registryForTest: REGISTRY, _replaceSide: replaceSide, _stacks: STACKS,
+    _commitKind: function (t) { return (t && t.kind) || null; },
+    _otherPanelRects: otherPanelRects,
+    _applyCommitForTest: function (dragKey, t) { if (t && t.kind === 'tab') mergeTabs(dragKey, t.relKey); },
+    _dropFromAllSides: dropFromAllSides,
+    _activeAfterClose: activeAfterClose, _laneItemIndex: laneItemIndex, _insertKeyRelative: insertKeyRelative,
+    _detachFromTab: detachFromTab, _setActiveTab: setActiveTab, _removeFromSide: removeFromSide,
+  };
 
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPopout);

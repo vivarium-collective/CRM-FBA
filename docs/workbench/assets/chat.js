@@ -13,12 +13,12 @@
   const C = window.VivChatCore;
   const panel = document.getElementById('viv-ai-panel');
   const root = document.getElementById('viv-ai');
-  if (!C || !panel || !root) return;
+  if (!C || !panel || !root) return;   // VivSurface is checked in init(): viv-surface.js loads AFTER this file
   if ((window.__DASH_CONFIG__ || {}).mode === 'snapshot') return;   // published bundle: no live server
 
   const STORE_KEY = 'viv.chat.v2';
   const DOCS = 'https://github.com/vivarium-collective/vivarium-workbench/blob/main/docs/';
-  const REFRESH_AFTER_MUTATION = ['_loadInvestigations', '_loadInvestigationSets', '_refreshGitStatus'];
+  const REFRESH_AFTER_MUTATION = ['_loadInvestigations', '_loadInvestigationSets', '_refreshGitStatus', '_vivRefreshDiscoveryViews'];
   const PLACEHOLDER_NEW = 'Ask anything, @ to include context about studies or composites';
   const PLACEHOLDER = 'Type your message...';
 
@@ -286,10 +286,10 @@
     const target = fresh ? el.newHost : el.foot;
     if (el.composer.parentNode !== target) target.appendChild(el.composer);
     el.newCopy.innerHTML = status && !ready
-      ? '<h3>Chat with AI</h3><p>' + e(status.error || (status.available ? 'No AI provider configured or Chat model not selected' :
+      ? '<p>' + e(status.error || (status.available ? 'No AI provider configured or Chat model not selected' :
           (status.reason || "The chat needs the optional extra: pip install 'vivarium-workbench[chat]'"))) + '</p>' +
         (status.available ? '<button class="vp-callout" data-act="settings">Edit AI settings</button>' : '')
-      : '<h3>Chat with AI</h3>';
+      : '';
     el.composer.hidden = !!(fresh && status && !ready);
     el.callout.hidden = !fresh;
     // composer controls
@@ -1168,37 +1168,69 @@
       }
     }, true);
 
-    el.toggle.addEventListener('click', function (ev) { ev.preventDefault(); if (ctl && ctl.didDrag && ctl.didDrag()) return; setOpen(panel.hidden); });
+    el.toggle.addEventListener('click', function (ev) { ev.preventDefault(); if (!ctl) return;   // page/window mode: viv-surface owns the launcher
+      if (ctl.didDrag && ctl.didDrag()) return; setOpen(panel.hidden); });
     el.toggle.title = 'Chat — click to toggle';
     document.getElementById('viv-ai-back').addEventListener('click', closeSettings);
     window.addEventListener('viv:ai-changed', function () { refreshStatus(); });
     // Dock via the shared engine: slim iTerm-style title bar (× + ↗ + drag to
     // dock / insert / swap, incl. reordering with the code rail on the same side),
     // shared resize + footprint vars (--viv-ai-*). Replaces chat's own dock engine.
-    ctl = window.VivPanelDock.make({
-      panel: panel, layout: layout, mainEl: mainEl, key: 'ai', label: 'Chat',
-      launcher: el.toggle, docks: ['left', 'right', 'bottom'],
-      resizeHandle: 'viv-ai-resize', ghostIcon: ICON.bot,
-      popout: function () { if (window.VivPanelDock) window.VivPanelDock.popout('chat'); if (ctl) ctl.close(); },
-      defaultDock: 'right', defaultSize: { side: 440, bottom: 320 },
-      layoutEvent: 'viv:ai-layout',
-      onOpen: function () {
-        el.toggle.classList.add('viv-ai-on'); el.toggle.setAttribute('aria-pressed', 'true');
-        refreshStatus().then(function () { if (el.card.hidden) { el.input.focus(); scrollDown(true); } });
-      },
-      onClose: function () {
-        el.toggle.classList.remove('viv-ai-on'); el.toggle.setAttribute('aria-pressed', 'false');
-        closePop();
+    // The surface id is 'chat' (placement store / popout kind / _openAiPanel) but the dock
+    // key stays 'ai' so users' saved chat layout in localStorage is preserved. ctl is null in
+    // page/window mode, so every ctl read is guarded.
+    var h = window.VivSurface.register({
+      id: 'chat', group: 'study-tools', defaultMode: 'dock', allowedModes: ['page', 'dock', 'window'],
+      panelSel: '#viv-ai-panel', launcherSel: '#viv-ai-toggle', label: 'Chat', dockKey: 'ai',
+      dockOpts: {
+        docks: ['left', 'right', 'bottom'],
+        resizeHandle: 'viv-ai-resize', ghostIcon: ICON.bot,
+        popout: function () { if (window.VivPanelDock) window.VivPanelDock.popout('chat'); if (ctl) ctl.close(); },
+        defaultDock: 'right', defaultSize: { side: 440, bottom: 320 },
+        layoutEvent: 'viv:ai-layout',
+        onOpen: function () {
+          el.toggle.classList.add('viv-ai-on'); el.toggle.setAttribute('aria-pressed', 'true');
+          refreshStatus().then(function () { if (el.card.hidden) { el.input.focus(); scrollDown(true); } });
+        },
+        onClose: function () {
+          el.toggle.classList.remove('viv-ai-on'); el.toggle.setAttribute('aria-pressed', 'false');
+          closePop();
+        },
       },
     });
+    ctl = h && h.ctl;
   }
 
-  build();
-  try { renderAll(); } catch (x) {
-    // A corrupted stored transcript must not take the panel down.
-    store = C.newStore(); state = C.restore(store.chats[store.active].snap); save(); renderAll();
-  }
-  // Initial placement + restore of the open/closed state are handled by
-  // VivPanelDock.make() (built in build()); no separate dockTo/open needed.
   window._openAiPanel = function () { if (ctl) ctl.open(); };
+  // Seed the composer with a prompt from another panel (e.g. the Discovery cycle's
+  // "AI steer"): opens the chat and drops the text in, ready for the user to review
+  // and send. Does NOT auto-send — a human stays in the loop for the decision.
+  window._aiSeedPrompt = function (text) {
+    try {
+      if (ctl) ctl.open();
+      var apply = function () {
+        if (!el || !el.input) return false;
+        el.input.value = String(text == null ? '' : text);
+        try { autosize(el.input); } catch (e) { /* ignore */ }
+        el.input.focus();
+        try { el.input.setSelectionRange(el.input.value.length, el.input.value.length); } catch (e) { /* ignore */ }
+        return true;
+      };
+      if (!apply()) window.setTimeout(apply, 200);
+    } catch (e) { /* ignore */ }
+  };
+  // Build + register at DOMContentLoaded (like every other study module): viv-surface.js is
+  // loaded after chat.js, and register() only places eagerly (non-null ctl) once the DOM is ready.
+  function init() {
+    if (!window.VivSurface) return;
+    build();
+    try { renderAll(); } catch (x) {
+      // A corrupted stored transcript must not take the panel down.
+      store = C.newStore(); state = C.restore(store.chats[store.active].snap); save(); renderAll();
+    }
+    // Initial placement + restore of the open/closed state are handled by
+    // VivSurface (registered in build()); no separate dockTo/open needed.
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
